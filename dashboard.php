@@ -1,8 +1,16 @@
 <?php
-require 'config.php';
+require_once 'config.php';
 need();
 $u = me();
 check();
+
+if ($u['role'] === 'coordinator' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['assign_ticket_id']) && isset($_POST['tech_id'])) {
+  $res = assignTechnician((int)$_POST['assign_ticket_id'], (int)$_POST['tech_id'], $u);
+  if ($res['success']) {
+    header("Location: dashboard.php?assigned=1&tech=" . urlencode($res['tech_name']) . "&ticket=" . (int)$_POST['assign_ticket_id']);
+    exit;
+  }
+}
 
 $tech = null;
 if ($u['role'] === 'staff') {
@@ -252,6 +260,21 @@ $recentTicket = $rows[0] ?? null;
   <p class="text-center text-xs text-slate-500 pt-2">ICT Assist v1.0 (Web) · ICT Unit</p>
 
 <?php elseif ($u['role'] === 'coordinator'): ?>
+  <?php if (isset($_GET['assigned']) && !empty($_GET['tech'])): ?>
+  <div class="reveal bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 shadow-sm mb-6 animate-fade-in">
+    <div class="flex items-center gap-3.5">
+      <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h4 class="text-sm font-bold text-slate-900">Successfully assigned</h4>
+        <p class="text-xs text-slate-600 mt-0.5">Technician <strong class="text-emerald-700"><?= e($_GET['tech']) ?></strong> was successfully assigned to ticket <strong>#TX-<?= (int)($_GET['ticket'] ?? 0) ?></strong>. Staff and employee notifications have been dispatched.</p>
+      </div>
+    </div>
+    <a href="dashboard.php" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg transition" title="Dismiss"><i data-lucide="x" class="w-4 h-4"></i></a>
+  </div>
+  <?php endif; ?>
+
   <!-- Coordinator Hero Card -->
   <section class="reveal relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1B1040] via-[#4A1D96] to-[#8B2FD0] shadow-lg p-6 sm:p-10 min-h-[320px] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
     <img src="assets/images/coordinator-hero.jpg" alt="IT Helpdesk Coordinator"
@@ -344,6 +367,147 @@ $recentTicket = $rows[0] ?? null;
     </div>
     <?php ticketsTable($rows, true); ?>
   </section>
+
+  <!-- Coordinator Assign Staff Modal with Confirmation -->
+  <?php $allTechs = q("SELECT * FROM v_technician_stats")->fetchAll(); ?>
+  <div id="assignModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 transform transition-all animate-fade-in">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+            <i data-lucide="user-check" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900" id="assignModalTitle">Assign Staff to Ticket</h3>
+            <p class="text-xs text-slate-400" id="assignModalSub">Select technician to attend request</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeAssignModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form method="post" id="dashboardAssignForm" class="mt-4 space-y-4">
+        <?= tok() ?>
+        <input type="hidden" name="assign_ticket_id" id="modalTicketId" value="">
+
+        <!-- Ticket Summary Box in Modal -->
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-lg border border-purple-200" id="modalTicketNo">#TX-</span>
+            <span class="text-xs font-semibold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200" id="modalTicketCat">Hardware</span>
+          </div>
+          <p class="text-xs font-bold text-slate-800 mt-2 truncate" id="modalTicketTitle">Ticket Title</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Select Staff Technician</label>
+          <select name="tech_id" id="modalTechSelect" class="w-full rounded-xl border-slate-200 text-xs focus:ring-2 focus:ring-purple-500 py-2.5 px-3 bg-white">
+            <?php foreach ($allTechs as $tc): ?>
+            <option value="<?= $tc['technician_id'] ?>" data-name="<?= e($tc['name']) ?>" data-spec="<?= e($tc['specialization']) ?>">
+              <?= e($tc['name']) ?> · <?= e($tc['specialization']) ?> (Status: <?= e($tc['status']) ?>, <?= (int)$tc['active_count'] ?> active)
+            </option>
+            <?php endforeach; ?>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">Recommended: Select technician specialized in the ticket category.</p>
+        </div>
+
+        <!-- Confirmation Notice -->
+        <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-3 text-xs text-purple-900 flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-purple-600 shrink-0 mt-0.5"></i>
+          <span>After confirming, the assigned staff member will be alerted and the employee will receive an assignment confirmation.</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeAssignModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+            Cancel
+          </button>
+          <button type="button" onclick="openDashboardConfirmStep()" class="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md transition inline-flex items-center gap-2 hover:scale-105 active:scale-95">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Confirm Assignment</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard Confirmation Step Modal -->
+  <div id="dashboardConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+      <div class="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center mb-4">
+        <i data-lucide="user-check" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Confirm Staff Assignment</h3>
+      <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+        Are you sure you want to assign <strong id="confirmModalTechName" class="text-purple-700"></strong> to ticket <strong id="confirmModalTicketNo" class="text-slate-900"></strong>?
+      </p>
+      <p class="text-[11px] text-slate-500 mt-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+        Both the technician and requesting employee will receive notifications immediately, and status will advance to <em>In Progress</em>.
+      </p>
+      <div class="flex items-center justify-end gap-2.5 mt-5">
+        <button type="button" onclick="closeDashboardConfirmStep()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Back</button>
+        <button type="button" onclick="submitDashboardAssign()" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md inline-flex items-center gap-1.5 hover:scale-105 transition">
+          <i data-lucide="check" class="w-3.5 h-3.5"></i>Confirm &amp; Assign
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openAssignModal(ticketId, ticketNo, title, category, currentTechId = 0) {
+      document.getElementById('modalTicketId').value = ticketId;
+      document.getElementById('modalTicketNo').textContent = '#' + ticketNo.replace(/^#/, '');
+      document.getElementById('modalTicketTitle').textContent = title;
+      document.getElementById('modalTicketCat').textContent = category;
+      
+      const titleEl = document.getElementById('assignModalTitle');
+      if (currentTechId > 0) {
+        titleEl.textContent = 'Reassign Staff to Ticket ' + ticketNo;
+      } else {
+        titleEl.textContent = 'Assign Staff to Ticket ' + ticketNo;
+      }
+
+      const select = document.getElementById('modalTechSelect');
+      if (currentTechId > 0) {
+        select.value = currentTechId;
+      } else {
+        for (let i = 0; i < select.options.length; i++) {
+          if (select.options[i].getAttribute('data-spec') === category) {
+            select.selectedIndex = i;
+            break;
+          }
+        }
+      }
+
+      document.getElementById('assignModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeAssignModal() {
+      document.getElementById('assignModal').classList.add('hidden');
+    }
+
+    function openDashboardConfirmStep() {
+      const sel = document.getElementById('modalTechSelect');
+      const opt = sel.options[sel.selectedIndex];
+      const techName = opt.getAttribute('data-name') || opt.text.split('·')[0].trim();
+      const ticketNo = document.getElementById('modalTicketNo').textContent;
+
+      document.getElementById('confirmModalTechName').textContent = techName;
+      document.getElementById('confirmModalTicketNo').textContent = ticketNo;
+      document.getElementById('dashboardConfirmModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDashboardConfirmStep() {
+      document.getElementById('dashboardConfirmModal').classList.add('hidden');
+    }
+
+    function submitDashboardAssign() {
+      document.getElementById('dashboardAssignForm').submit();
+    }
+  </script>
+
 
 <?php elseif ($u['role'] === 'staff'): ?>
   <!-- Staff Technician Hero Card -->

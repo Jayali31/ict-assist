@@ -236,12 +236,17 @@ INSERT INTO ticket_updates (ticket_id,author_id,note,new_status,created_at) VALU
  (2024,3,'Awaiting spare roller assembly',NULL,'2024-09-18 14:00:00');
 
 INSERT INTO notifications (user_id,ticket_id,title,subtitle,type,is_read,created_at) VALUES
- (1,2024,'Technician assigned to your ticket #TX-2024','K.P. Ratnasiri will visit your branch today.','info',0,NOW()),
- (1,2024,'Work started on ticket #TX-2024','Technician is on-site at Colombo Main Office.','success',0,NOW()),
- (1,2026,'High priority ticket #TX-2026 submitted','Awaiting coordinator assignment for Kandy Branch.','warning',0,NOW()),
- (1,2021,'Ticket #TX-2021 has been resolved and closed','Windows update issue resolved by M.E. Perera.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
- (2,2026,'High priority ticket #TX-2026 pending dispatch','Awaiting coordinator assignment for Kandy Branch.','warning',0,NOW()),
- (2,2024,'Ticket #TX-2024 assigned to technician','Assigned to K.P. Ratnasiri for on-site visit.','info',1,DATE_SUB(NOW(), INTERVAL 2 HOUR)),
- (3,2024,'New task assigned #TX-2024','Printer not working at Colombo Main Office (High priority)','warning',0,NOW()),
- (3,2026,'New incident pending #TX-2026','VPN Connection failing across subnet at Kandy Branch','info',0,NOW()),
- (3,2021,'Ticket #TX-2021 resolved','Windows 11 update issue completed and verified','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY));
+ (1,2024,'Technician assigned to your ticket #TX-2024','K.P. Ratnasiri (Hardware Technician) has been assigned to your request by Helpdesk Coordinator.','info',0,NOW()),
+ (1,2024,'Progress update on ticket #TX-2024','Technician K.P. Ratnasiri: Awaiting spare roller assembly.','info',0,NOW()),
+ (1,2025,'Ticket #TX-2025 submitted successfully','Your request \'Server room AC filters maintenance\' has been logged and sent to ICT dispatch.','info',0,NOW()),
+ (1,2021,'Ticket #TX-2021 has been resolved','Technician M.E. Perera completed your request. Resolution: Rebuilt Outlook cache and confirmed fixed.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
+ (2,2026,'High priority ticket #TX-2026 pending assignment','\'VPN Connection failing across subnet\' submitted by Kamal Perera (Finance, Kandy Branch) · Network · High priority.','warning',0,NOW()),
+ (2,2025,'New ticket #TX-2025 awaiting assignment','\'Server room AC filters maintenance\' submitted by A.M.Rathnasiri (Server Room Admin) · Hardware · Medium priority.','info',0,NOW()),
+ (2,2024,'Progress on #TX-2024 by K.P. Ratnasiri','Status: In Progress · Note: Awaiting spare roller assembly.','info',1,DATE_SUB(NOW(), INTERVAL 2 HOUR)),
+ (2,2021,'Ticket #TX-2021 resolved by M.E. Perera','Windows update issue completed and verified.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
+ (3,2024,'New task assigned #TX-2024','Helpdesk Coordinator assigned you to \'Printer not working\' (Hardware · High priority · Colombo Main Office).','warning',0,NOW()),
+ (5,2021,'Task #TX-2021 marked resolved','You resolved \'Windows 11 update crash & Office suite\'.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
+ (7,2026,'High priority ticket #TX-2026 submitted','Your high-priority request \'VPN Connection failing across subnet\' was received by ICT dispatch.','warning',0,NOW()),
+ (8,2020,'Ticket #TX-2020 has been resolved','Technician N.L. Silva resolved your IP Phone issue.','success',1,DATE_SUB(NOW(), INTERVAL 2 DAY)),
+ (6,2020,'Task #TX-2020 marked resolved','You resolved \'IP Phone extension 402 silent dial tone\'.','success',1,DATE_SUB(NOW(), INTERVAL 2 DAY));
+

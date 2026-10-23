@@ -26,7 +26,7 @@ function need($role = null){
 }
 function csrf(){ return $_SESSION['t'] ?? ($_SESSION['t'] = bin2hex(random_bytes(16))); }
 function check(){
-  if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $token = $_POST['t'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
            || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
@@ -40,9 +40,104 @@ function check(){
   }
 }
 function tok(){ return '<input type="hidden" name="t" value="'.csrf().'">'; }
-function notify($uid, $tid, $title, $sub, $type = 'info'){
+function notify($uid, $tid, $title, $sub, $type = 'info', $prefKey = null){
+  if ($prefKey) {
+    try {
+      $pref = q("SELECT $prefKey FROM notification_settings WHERE user_id=?", [$uid])->fetch();
+      if ($pref && isset($pref[$prefKey]) && (int)$pref[$prefKey] === 0) {
+        return; // User opted out in notification settings
+      }
+    } catch (Exception $e) {}
+  }
   q("INSERT INTO notifications(user_id,ticket_id,title,subtitle,type) VALUES(?,?,?,?,?)", [$uid,$tid,$title,$sub,$type]);
 }
+
+function assignTechnician($ticketId, $techId, $coordinatorUser = null){
+  if (!$coordinatorUser) {
+    $coordinatorUser = me();
+  }
+  $id = (int)$ticketId;
+  $techId = (int)$techId;
+
+  $t = q("SELECT v.*, t.created_by uid, t.assigned_tech_id FROM v_tickets v JOIN tickets t ON t.id=v.id WHERE v.id=?", [$id])->fetch();
+  if (!$t || $t['status'] === 'Resolved') {
+    return ['success' => false, 'error' => 'Ticket not found or already resolved'];
+  }
+
+  $tc = q("SELECT te.id, te.user_id, us.name, te.specialization FROM technicians te JOIN users us ON us.id=te.user_id WHERE te.id=?", [$techId])->fetch();
+  if (!$tc) {
+    return ['success' => false, 'error' => 'Technician not found'];
+  }
+
+  $oldTechId = $t['assigned_tech_id'];
+  $isReassign = (!empty($oldTechId) && (int)$oldTechId !== (int)$tc['id']);
+
+  q("UPDATE tickets SET assigned_tech_id=?, status='In Progress' WHERE id=?", [$tc['id'], $id]);
+
+  $actionText = $isReassign ? 'Reassigned to ' . $tc['name'] : 'Assigned to ' . $tc['name'];
+  q("INSERT INTO ticket_updates(ticket_id, author_id, note, new_status) VALUES(?, ?, ?, 'In Progress')", 
+    [$id, $coordinatorUser['id'], $actionText]);
+
+  // 1. Notify newly assigned Staff
+  notify(
+    $tc['user_id'], 
+    $id, 
+    "New task assigned #TX-$id", 
+    "Helpdesk Coordinator {$coordinatorUser['name']} assigned you to '{$t['title']}' ({$t['category']} · {$t['priority']} priority · {$t['branch']}).", 
+    $t['priority'] === 'High' ? 'warning' : 'info',
+    'tech_assigned'
+  );
+
+  // 2. Notify Employee
+  if ($isReassign) {
+    notify(
+      $t['uid'], 
+      $id, 
+      "Technician reassigned for ticket #TX-$id", 
+      "Helpdesk Coordinator reassigned your request to {$tc['name']} ({$tc['specialization']} Technician).", 
+      'info',
+      'tech_assigned'
+    );
+  } else {
+    notify(
+      $t['uid'], 
+      $id, 
+      "Technician assigned to your ticket #TX-$id", 
+      "Coordinator assigned {$tc['name']} ({$tc['specialization']} Technician) to attend to your request.", 
+      'info',
+      'tech_assigned'
+    );
+  }
+
+  // 3. Notify previous staff if reassigning
+  if ($isReassign) {
+    $oldTech = q("SELECT te.user_id FROM technicians te WHERE te.id=?", [$oldTechId])->fetch();
+    if ($oldTech && !empty($oldTech['user_id'])) {
+      notify(
+        $oldTech['user_id'],
+        $id,
+        "Task #TX-$id reassigned",
+        "Ticket '{$t['title']}' has been reassigned to {$tc['name']} by Coordinator {$coordinatorUser['name']}.",
+        'info',
+        'tech_assigned'
+      );
+    }
+  }
+
+  // 4. Audit notify other coordinators
+  foreach (q("SELECT id FROM users WHERE role='coordinator' AND id != ?", [$coordinatorUser['id']])->fetchAll() as $c) {
+    notify(
+      $c['id'],
+      $id,
+      "Ticket #TX-$id assigned to {$tc['name']}",
+      "Assigned by {$coordinatorUser['name']}. Status set to In Progress.",
+      'info'
+    );
+  }
+
+  return ['success' => true, 'tech_name' => $tc['name'], 'is_reassign' => $isReassign];
+}
+
 function badge($s){
   $map = [
     'pending' => 'bg-amber-50 text-amber-700 border border-amber-200',
@@ -135,9 +230,17 @@ function head($t){
     $isDash = in_array($cur, ['dashboard.php', 'employee-dashboard.html', 'coordinator-dashboard.html', 'staff-dashboard.html']);
     $isNewReq = in_array($cur, ['new_request.php', 'new-request.html']);
     $isTicket = in_array($cur, ['ticket_status.php', 'ticket-status.html', 'ticket.php']);
+    $isAssign = in_array($cur, ['assign_staff.php']);
     $isNotif = in_array($cur, ['notifications.php', 'notifications.html']);
     $isProfile = in_array($cur, ['profile.php', 'profile.html']);
     $isReports = in_array($cur, ['reports.php']);
+
+    $unassignedCount = 0;
+    if ($role === 'coordinator') {
+      try {
+        $unassignedCount = (int)q("SELECT COUNT(*) c FROM tickets WHERE assigned_tech_id IS NULL AND status != 'Resolved'")->fetch()['c'];
+      } catch (Exception $e) {}
+    }
 
     $activeBg = $role === 'coordinator' ? 'bg-purple-600 text-white' : ($role === 'staff' ? 'bg-emerald-600 text-white' : 'bg-neon text-white');
     $portalSubtitle = $role === 'coordinator' ? 'Coordinator Portal' : ($role === 'staff' ? 'Technician Portal' : 'Service Desk Portal');
@@ -146,10 +249,10 @@ function head($t){
     $linkInactive = 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 font-medium text-sm transition';
 
     echo '<!-- Left Navigation Sidebar -->';
-    echo '<aside id="sidebar" class="hidden lg:flex fixed lg:sticky top-0 z-40 h-screen w-64 bg-[#0B1530] border-r border-white/10 flex-col justify-between p-4 shrink-0 overflow-y-auto select-none">';
+    echo '<aside id="sidebar" class="hidden lg:flex fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-[#0B1530] border-r border-white/10 flex-col justify-between p-4 shrink-0 overflow-y-auto select-none">';
     echo '  <div>';
     echo '    <div class="p-3 flex items-center gap-3 mb-6">';
-    echo '      <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white"><i data-lucide="monitor" class="w-5 h-5"></i></div>';
+    echo '      <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white shrink-0"><i data-lucide="monitor" class="w-5 h-5"></i></div>';
     echo '      <div>';
     echo '        <h1 class="font-display text-lg font-bold text-white leading-tight">ICT Assist</h1>';
     echo '        <p class="text-xs text-slate-400">'.e($portalSubtitle).'</p>';
@@ -164,6 +267,8 @@ function head($t){
       echo '      <a href="new_request.php" class="'.($isNewReq ? $linkActive : $linkInactive).'"><i data-lucide="plus-circle" class="w-4 h-4"></i><span>New Request</span></a>';
       echo '      <a href="ticket_status.php" class="'.($isTicket ? $linkActive : $linkInactive).'"><i data-lucide="clock" class="w-4 h-4"></i><span>Ticket Status</span></a>';
     } elseif ($role === 'coordinator') {
+      $badgeAssign = $unassignedCount ? '<span class="ml-auto '.($isAssign ? 'bg-white/20 text-white' : 'bg-amber-500 text-white').' text-xs font-bold min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center shrink-0" title="'.$unassignedCount.' awaiting staff assignment">'.$unassignedCount.'</span>' : '';
+      echo '      <a href="assign_staff.php" class="'.($isAssign ? $linkActive : $linkInactive).'"><i data-lucide="user-check" class="w-4 h-4"></i><span>Assign Staff</span>'.$badgeAssign.'</a>';
       echo '      <a href="ticket_status.php" class="'.($isTicket ? $linkActive : $linkInactive).'"><i data-lucide="clock" class="w-4 h-4"></i><span>All Tickets</span></a>';
       echo '      <a href="reports.php" class="'.($isReports ? $linkActive : $linkInactive).'"><i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>Reports & Stats</span></a>';
     } elseif ($role === 'staff') {
@@ -173,7 +278,8 @@ function head($t){
 
     echo '    <p class="text-xs font-bold text-slate-400 px-3 mb-2">General</p>';
     echo '    <nav class="space-y-1 text-sm font-medium">';
-    echo '      <a href="notifications.php" class="'.($isNotif ? $linkActive : $linkInactive).'"><i data-lucide="bell" class="w-4 h-4"></i><span>Notifications</span>'.($n ? '<span class="ml-auto bg-red-600 text-white text-[11px] font-bold rounded-full px-1.5">'.$n.'</span>' : '').'</a>';
+    $notifBadge = $n ? '<span class="ml-auto bg-red-600 text-white text-xs font-bold min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center shrink-0">'.$n.'</span>' : '';
+    echo '      <a href="notifications.php" class="'.($isNotif ? $linkActive : $linkInactive).'"><i data-lucide="bell" class="w-4 h-4"></i><span>Notifications</span>'.$notifBadge.'</a>';
     echo '      <a href="profile.php" class="'.($isProfile ? $linkActive : $linkInactive).'"><i data-lucide="user" class="w-4 h-4"></i><span>Profile</span></a>';
     echo '    </nav>';
     echo '  </div>';
@@ -289,6 +395,7 @@ function ticketsTable($rows, $coordinator = false){
   echo '          <th class="py-3 px-4">Status</th>';
   echo '          <th class="py-3 px-4">Assigned To</th>';
   echo '          <th class="py-3 px-4">Date</th>';
+  if ($isCoord) echo '          <th class="py-3 px-4 text-center">Action</th>';
   echo '        </tr>';
   echo '      </thead>';
   echo '      <tbody class="divide-y divide-slate-100">';
@@ -301,6 +408,19 @@ function ticketsTable($rows, $coordinator = false){
     echo '        <td class="'.$cellPadding.(($isCoord || $isStaff) ? ' whitespace-nowrap' : '').'">'.badge($r['status']).'</td>';
     echo '        <td class="'.$cellPadding.' text-slate-500'.(($isCoord || $isStaff) ? ' whitespace-nowrap' : '').'">'.e($r['assigned_to'] ?: '—').'</td>';
     echo '        <td class="'.$cellPadding.' text-slate-400'.(($isCoord || $isStaff) ? ' whitespace-nowrap' : '').'">'.e(substr($r['created_at'], 0, 10)).'</td>';
+    if ($isCoord) {
+      echo '        <td class="'.$cellPadding.' text-center whitespace-nowrap" onclick="event.stopPropagation()">';
+      if ($r['status'] !== 'Resolved') {
+        if (empty($r['assigned_to'])) {
+          echo '<button type="button" onclick="openAssignModal('.$r['id'].', \''.e($r['ticket_no']).'\', \''.addslashes(e($r['title'])).'\', \''.e($r['category']).'\')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition hover:scale-105 active:scale-95"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i><span>Assign Staff</span></button>';
+        } else {
+          echo '<button type="button" onclick="openAssignModal('.$r['id'].', \''.e($r['ticket_no']).'\', \''.addslashes(e($r['title'])).'\', \''.e($r['category']).'\', '.(int)$r['assigned_tech_id'].')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 transition hover:scale-105 active:scale-95"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Reassign</span></button>';
+        }
+      } else {
+        echo '<span class="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium"><i data-lucide="check" class="w-3 h-3 text-emerald-500"></i>Closed</span>';
+      }
+      echo '</td>';
+    }
     echo '      </tr>';
   }
   echo '      </tbody>';

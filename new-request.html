@@ -8,6 +8,9 @@
 <script src="https://unpkg.com/lucide@0.383.0/dist/umd/lucide.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
+if (window.location.protocol !== 'file:') {
+  window.location.replace('new_request.php');
+}
 tailwind.config = { theme: { extend: {
   fontFamily: { head: ['"Bricolage Grotesque"','sans-serif'], body: ['"Plus Jakarta Sans"','sans-serif'] },
   colors: { navy: '#0f1b3d', brand: '#2563eb' }
