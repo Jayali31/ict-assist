@@ -4,27 +4,54 @@ need();
 $u = me();
 check();
 
-if ($u['role'] === 'coordinator' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['assign_ticket_id']) && isset($_POST['tech_id'])) {
-  $res = assignTechnician((int)$_POST['assign_ticket_id'], (int)$_POST['tech_id'], $u);
-  if ($res['success']) {
-    header("Location: dashboard.php?assigned=1&tech=" . urlencode($res['tech_name']) . "&ticket=" . (int)$_POST['assign_ticket_id']);
-    exit;
+if ($u['role'] === 'coordinator' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+  if (isset($_POST['assign_ticket_id']) && isset($_POST['tech_id'])) {
+    $res = assignTechnician((int)$_POST['assign_ticket_id'], (int)$_POST['tech_id'], $u);
+    if ($res['success']) {
+      header("Location: dashboard.php?assigned=1&tech=" . urlencode($res['tech_name']) . "&ticket=" . (int)$_POST['assign_ticket_id']);
+      exit;
+    }
+  }
+  if (isset($_POST['add_announcement'])) {
+    $annTitle = trim($_POST['ann_title'] ?? '');
+    $annMsg   = trim($_POST['ann_message'] ?? '');
+    $annLevel = in_array($_POST['ann_level'] ?? 'info', ['info', 'warning', 'urgent'], true) ? $_POST['ann_level'] : 'info';
+    if ($annTitle !== '' && $annMsg !== '') {
+      q("INSERT INTO announcements (title, message, level, created_by) VALUES (?, ?, ?, ?)", [$annTitle, $annMsg, $annLevel, $u['id']]);
+      header("Location: dashboard.php?ann_saved=1");
+      exit;
+    }
+  }
+  if (isset($_POST['delete_announcement_id'])) {
+    $delId = (int)$_POST['delete_announcement_id'];
+    if ($delId > 0) {
+      q("DELETE FROM announcements WHERE id=?", [$delId]);
+      header("Location: dashboard.php?ann_deleted=1");
+      exit;
+    }
   }
 }
 
 $tech = null;
 if ($u['role'] === 'staff') {
   $tech = q("SELECT * FROM technicians WHERE user_id=?", [$u['id']])->fetch();
-  if (isset($_POST['status']) && in_array($_POST['status'], ['Free','Busy'])) {
+  if ($tech && isset($_POST['status']) && in_array($_POST['status'], ['Free','Busy'], true)) {
     q("UPDATE technicians SET status=? WHERE id=?", [$_POST['status'], $tech['id']]);
     $tech['status'] = $_POST['status'];
   }
-  $rows = q("SELECT * FROM v_tickets WHERE assigned_tech_id=? ORDER BY FIELD(status,'In Progress','Pending','Resolved'), FIELD(priority,'High','Medium','Low')", [$tech['id']])->fetchAll();
+  $rows = $tech
+    ? q("SELECT * FROM v_tickets WHERE assigned_tech_id=? ORDER BY FIELD(status,'In Progress','Pending','Resolved'), FIELD(priority,'High','Medium','Low'), id DESC", [$tech['id']])->fetchAll()
+    : [];
 } elseif ($u['role'] === 'employee') {
-  $rows = q("SELECT * FROM v_tickets WHERE created_by=(SELECT name FROM users WHERE id=?) ORDER BY id DESC", [$u['id']])->fetchAll();
+  $rows = q("SELECT v.* FROM v_tickets v JOIN tickets t ON t.id=v.id WHERE t.created_by=? ORDER BY v.id DESC", [$u['id']])->fetchAll();
 } else {
   $rows = q("SELECT * FROM v_tickets ORDER BY FIELD(status,'Pending','In Progress','Resolved'), FIELD(priority,'High','Medium','Low'), id DESC")->fetchAll();
 }
+
+$announcements = [];
+try {
+  $announcements = q("SELECT a.*, u.name AS author_name FROM announcements a LEFT JOIN users u ON u.id=a.created_by WHERE a.is_active=1 ORDER BY a.id DESC LIMIT 5")->fetchAll();
+} catch (Exception $e) {}
 
 $c = ['Pending' => 0, 'In Progress' => 0, 'Resolved' => 0];
 foreach ($rows as $r) {
@@ -43,11 +70,11 @@ $recentTicket = $rows[0] ?? null;
   <!-- Hero Banner -->
   <section class="reveal relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#05080F] via-[#0B1A45] to-[#1F5AE6] shadow-lg p-6 sm:p-10 min-h-[380px] flex items-center">
     <!-- Background photo: fades in from the right -->
-    <img src="assets/images/employee-hero.jpg" alt="Corporate Employee" class="absolute inset-y-0 right-0 w-3/4 h-full object-cover opacity-30 mix-blend-luminosity" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 65%);mask-image:linear-gradient(to right,transparent,#000 65%)" onerror="this.src='https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1400&q=70'">
+    <img src="assets/images/employee-hero.jpg" alt="Corporate Employee" class="absolute inset-y-0 right-0 w-3/4 h-full object-cover opacity-30 mix-blend-luminosity" style="-webkit-mask-image:linear-gradient(to right,transparent,#000 65%);mask-image:linear-gradient(to right,transparent,#000 65%)" onerror="this.remove()">
     <div class="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-blue-400/30 blur-3xl"></div>
 
     <div class="relative max-w-xl z-10">
-      <span class="inline-flex items-center gap-2 text-xs font-medium text-blue-100 bg-white/10 border border-white/20 rounded-full px-3 py-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>ICT Helpdesk is online</span>
+      <span class="inline-flex items-center gap-2 text-xs font-medium text-blue-100 bg-white/10 border border-white/20 rounded-full px-3 py-1">Employee Service Desk</span>
       <span id="today" class="hidden sm:inline-flex ml-2 text-xs text-blue-200"></span>
       <p id="greeting" class="text-sm font-medium text-slate-200 mt-4"><?= date('H') < 12 ? 'Good morning,' : (date('H') < 17 ? 'Good afternoon,' : 'Good evening,') ?></p>
       <h2 class="font-display text-4xl sm:text-5xl font-bold text-white mt-1"><?= e($u['name']) ?></h2>
@@ -143,10 +170,12 @@ $recentTicket = $rows[0] ?? null;
           $s3 = $st === 'In Progress' || $st === 'Resolved';
           $s4 = $st === 'Resolved';
           $progW = $s4 ? '100%' : ($s3 ? '66%' : ($s2 ? '33%' : '0%'));
+          $catIcons = ['Hardware' => 'cpu', 'Network' => 'wifi', 'Software' => 'app-window', 'Telephone' => 'phone'];
+          $recentIcon = $catIcons[$recentTicket['category']] ?? 'ticket';
         ?>
         <div class="flex justify-between items-start gap-4">
           <div class="flex gap-4">
-            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-neon flex items-center justify-center shrink-0"><i data-lucide="printer" class="w-6 h-6"></i></div>
+            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-neon flex items-center justify-center shrink-0"><i data-lucide="<?= $recentIcon ?>" class="w-6 h-6"></i></div>
             <div>
               <p class="text-xs font-bold text-neon">#<?= e($recentTicket['ticket_no']) ?> · Your most recent ticket</p>
               <h3 class="text-lg font-bold text-slate-900"><?= e($recentTicket['title']) ?></h3>
@@ -218,7 +247,7 @@ $recentTicket = $rows[0] ?? null;
               <span class="flex items-center gap-3 text-sm font-bold text-slate-900"><span class="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center"><i data-lucide="lock" class="w-4 h-4 text-lime"></i></span>Forgot your password?</span>
               <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180"></i>
             </summary>
-            <p class="text-sm text-slate-500 mt-3 pl-12 leading-relaxed">Use "Forgot password?" on the sign-in screen to reset it yourself. If you don't receive the reset email within 5 minutes, contact the ICT helpdesk below.</p>
+            <p class="text-sm text-slate-500 mt-3 pl-12 leading-relaxed">Use "Forgot password?" on the sign-in screen to notify the ICT Helpdesk Coordinator for assistance.</p>
           </details>
         </div>
       </section>
@@ -229,14 +258,31 @@ $recentTicket = $rows[0] ?? null;
       <section>
         <h3 class="sec-title">Announcements</h3>
         <div class="space-y-3">
-          <div class="reveal lift card rounded-2xl p-4 flex gap-3 border-l-2 border-l-amber-400" style="--d:.5s">
-            <i data-lucide="mail" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
-            <div><p class="text-sm text-slate-600"><span class="bg-rose-100 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded mr-1 align-middle">TODAY</span><strong class="text-slate-900">Email server maintenance</strong> today, 2:00 PM – 4:00 PM. You may be briefly signed out of Outlook.</p><p class="text-xs text-slate-500 mt-1">Posted this morning</p></div>
+          <?php if (!$announcements): ?>
+          <div class="reveal card rounded-2xl p-5 text-center text-xs text-slate-400">
+            <i data-lucide="megaphone" class="w-5 h-5 mx-auto mb-1.5 text-slate-300"></i>
+            No active ICT announcements right now.
           </div>
-          <div class="reveal lift card rounded-2xl p-4 flex gap-3 border-l-2 border-l-neon" style="--d:.6s">
-            <i data-lucide="wifi" class="w-5 h-5 text-neon shrink-0 mt-0.5"></i>
-            <div><p class="text-sm text-slate-600"><strong class="text-slate-900">Wi-Fi upgrade</strong> at Colombo Head Office this weekend. Expect brief outages on Saturday.</p><p class="text-xs text-slate-500 mt-1">Posted yesterday</p></div>
+          <?php else: ?>
+          <?php foreach ($announcements as $ann):
+            $isUrgent = $ann['level'] === 'urgent';
+            $isWarn   = $ann['level'] === 'warning';
+            $borderCls = $isUrgent ? 'border-l-rose-500' : ($isWarn ? 'border-l-amber-400' : 'border-l-neon');
+            $iconCls   = $isUrgent ? 'text-rose-500' : ($isWarn ? 'text-amber-400' : 'text-neon');
+            $iconName  = $isUrgent ? 'alert-triangle' : ($isWarn ? 'wrench' : 'megaphone');
+          ?>
+          <div class="reveal lift card rounded-2xl p-4 flex gap-3 border-l-2 <?= $borderCls ?>">
+            <i data-lucide="<?= $iconName ?>" class="w-5 h-5 <?= $iconCls ?> shrink-0 mt-0.5"></i>
+            <div class="min-w-0">
+              <p class="text-sm text-slate-600">
+                <?php if ($isUrgent): ?><span class="bg-rose-100 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded mr-1 align-middle">URGENT</span><?php endif; ?>
+                <strong class="text-slate-900"><?= e($ann['title']) ?></strong> — <?= e($ann['message']) ?>
+              </p>
+              <p class="text-xs text-slate-500 mt-1"><?= e(substr($ann['created_at'], 0, 16)) ?></p>
+            </div>
           </div>
+          <?php endforeach; ?>
+          <?php endif; ?>
         </div>
       </section>
 
@@ -257,8 +303,6 @@ $recentTicket = $rows[0] ?? null;
     <?php ticketsTable($rows); ?>
   </section>
 
-  <p class="text-center text-xs text-slate-500 pt-2">ICT Assist v1.0 (Web) · ICT Unit</p>
-
 <?php elseif ($u['role'] === 'coordinator'): ?>
   <?php if (isset($_GET['assigned']) && !empty($_GET['tech'])): ?>
   <div class="reveal bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 shadow-sm mb-6 animate-fade-in">
@@ -275,12 +319,36 @@ $recentTicket = $rows[0] ?? null;
   </div>
   <?php endif; ?>
 
+  <!-- Urgent High Priority Attention Banner -->
+  <?php
+  $urgentTickets = array_filter($rows, function($r) {
+    return $r['priority'] === 'High' && empty($r['assigned_to']) && $r['status'] !== 'Resolved';
+  });
+  if ($urgentTickets):
+  ?>
+  <div class="reveal bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm mb-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h4 class="text-sm font-bold text-rose-950">Urgent SLA Attention Required</h4>
+        <p class="text-xs text-rose-700 mt-0.5">There are <strong><?= count($urgentTickets) ?></strong> unassigned High-Priority tickets requiring immediate technician dispatch.</p>
+      </div>
+    </div>
+    <a href="assign_staff.php?filter=unassigned" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition shrink-0 inline-flex items-center gap-1.5 self-start sm:self-auto">
+      <span>Dispatch Urgent Tasks</span>
+      <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+    </a>
+  </div>
+  <?php endif; ?>
+
   <!-- Coordinator Hero Card -->
   <section class="reveal relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1B1040] via-[#4A1D96] to-[#8B2FD0] shadow-lg p-6 sm:p-10 min-h-[320px] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
     <img src="assets/images/coordinator-hero.jpg" alt="IT Helpdesk Coordinator"
          class="absolute inset-y-0 right-0 w-3/4 h-full object-cover opacity-30 mix-blend-luminosity"
          style="-webkit-mask-image:linear-gradient(to right,transparent,#000 65%);mask-image:linear-gradient(to right,transparent,#000 65%)"
-         onerror="this.src='https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&amp;fit=crop&amp;w=1400&amp;q=70'">
+         onerror="this.remove()">
     <div class="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-fuchsia-400/30 blur-3xl"></div>
     <div class="absolute -left-20 -bottom-24 w-72 h-72 rounded-full bg-violet-500/20 blur-3xl"></div>
 
@@ -363,9 +431,63 @@ $recentTicket = $rows[0] ?? null;
         <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">All Support Tickets</p>
         <h3 class="font-display text-base font-bold text-slate-800">Incident Queue (<?= count($rows) ?>)</h3>
       </div>
-      <a href="reports.php" class="text-xs font-bold text-purple-700 hover:underline flex items-center gap-1"><i data-lucide="chart-no-axes-column-increasing" class="w-3.5 h-3.5"></i>View reports</a>
+      <div class="flex items-center gap-3">
+        <a href="ticket_status.php" class="text-xs font-bold text-slate-600 hover:text-purple-700 hover:underline flex items-center gap-1"><i data-lucide="search" class="w-3.5 h-3.5"></i>Search &amp; filter</a>
+        <a href="reports.php" class="text-xs font-bold text-purple-700 hover:underline flex items-center gap-1"><i data-lucide="chart-no-axes-column-increasing" class="w-3.5 h-3.5"></i>View reports</a>
+      </div>
     </div>
     <?php ticketsTable($rows, true); ?>
+  </section>
+
+  <!-- Coordinator Announcements Management -->
+  <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="font-display text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="megaphone" class="w-4 h-4 text-purple-600"></i>
+          <span>Portal Announcements</span>
+        </h3>
+        <p class="text-xs text-slate-500">Publish real-time maintenance or IT service notices to employee dashboards.</p>
+      </div>
+    </div>
+    <form method="post" class="grid sm:grid-cols-12 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+      <?= tok() ?>
+      <input type="hidden" name="add_announcement" value="1">
+      <div class="sm:col-span-3">
+        <input type="text" name="ann_title" required maxlength="150" placeholder="Notice title..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs">
+      </div>
+      <div class="sm:col-span-5">
+        <input type="text" name="ann_message" required placeholder="Announcement details..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs">
+      </div>
+      <div class="sm:col-span-2">
+        <select name="ann_level" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold">
+          <option value="info">Info</option>
+          <option value="warning">Maintenance</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <button type="submit" class="w-full py-2 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl transition">Publish</button>
+      </div>
+    </form>
+    <?php if ($announcements): ?>
+    <div class="divide-y divide-slate-100">
+      <?php foreach ($announcements as $ann): ?>
+      <div class="py-2.5 flex items-center justify-between gap-3 text-xs">
+        <div class="min-w-0">
+          <span class="font-bold text-slate-800"><?= e($ann['title']) ?></span>
+          <span class="text-slate-500 ml-1">— <?= e($ann['message']) ?></span>
+          <span class="text-[10px] text-slate-400 ml-2">(<?= e($ann['level']) ?> · <?= e(substr($ann['created_at'], 0, 16)) ?>)</span>
+        </div>
+        <form method="post" class="shrink-0" onsubmit="return confirm('Remove this announcement?');">
+          <?= tok() ?>
+          <input type="hidden" name="delete_announcement_id" value="<?= (int)$ann['id'] ?>">
+          <button type="submit" class="text-rose-600 hover:text-rose-800 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">Delete</button>
+        </form>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
   </section>
 
   <!-- Coordinator Assign Staff Modal with Confirmation -->
@@ -512,7 +634,7 @@ $recentTicket = $rows[0] ?? null;
 <?php elseif ($u['role'] === 'staff'): ?>
   <!-- Staff Technician Hero Card -->
   <section class="reveal relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#04241a] via-[#064e3b] to-[#059669] shadow-lg p-6 sm:p-10 min-h-[320px] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-    <img src="https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1400&q=70" alt=""
+    <img src="assets/images/it-tech-specialist.jpg" alt="IT Technical Specialist"
          class="absolute inset-y-0 right-0 w-3/4 h-full object-cover opacity-25 mix-blend-screen"
          style="-webkit-mask-image:linear-gradient(to right,transparent,#000 60%);mask-image:linear-gradient(to right,transparent,#000 60%)"
          onerror="this.remove()">
@@ -609,7 +731,7 @@ $recentTicket = $rows[0] ?? null;
             <div>
               <p class="text-xs font-bold text-emerald-700"><?= e($recentTicket['ticket_no']) ?> · Assigned task highlight</p>
               <h3 class="text-lg font-bold text-slate-900"><?= e($recentTicket['title']) ?></h3>
-              <p class="text-sm text-slate-500"><?= e($recentTicket['department'] ?: 'General Office') ?> · <?= e(substr($recentTicket['created_at'], 0, 16)) ?></p>
+              <p class="text-sm text-slate-500"><?= e($recentTicket['department'] ?: 'Department not specified') ?> · <?= e(substr($recentTicket['created_at'], 0, 16)) ?></p>
             </div>
           </div>
           <div><?= badge($recentTicket['status']) ?></div>
@@ -677,7 +799,7 @@ $recentTicket = $rows[0] ?? null;
 <!-- Urgent Helpdesk Call Banner -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
   <i data-lucide="phone-call" class="w-4 h-4 text-rose-500"></i>
-  <span>Urgent issue? Call the ICT Helpdesk <strong class="text-slate-800 font-bold">011 234 5678</strong></span>
+  <span>For urgent assistance, contact your ICT Helpdesk Coordinator.</span>
 </div>
 
 <p class="text-center text-[11px] text-slate-400 pt-2">ICT Assist v1.0 (Web) · ICT Unit &copy; 2026</p>

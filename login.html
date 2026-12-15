@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ICT Assist - Enterprise IT Portal &amp; Authentication</title>
+  <title>ICT Assist - ICT Service Desk</title>
   <!-- Google Fonts: Plus Jakarta Sans & Space Grotesk -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,17 +30,6 @@
               900: '#0f172a',
             }
           },
-          animation: {
-            'blob': 'blob 10s infinite alternate cubic-bezier(0.4, 0, 0.2, 1)',
-            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-          },
-          keyframes: {
-            blob: {
-              '0%': { transform: 'translate(0px, 0px) scale(1)' },
-              '50%': { transform: 'translate(20px, -25px) scale(1.08)' },
-              '100%': { transform: 'translate(-15px, 20px) scale(0.95)' },
-            }
-          }
         }
       }
     };
@@ -49,154 +38,89 @@
     body {
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     }
-    /* Smooth tab transition */
-    .view-panel {
-      animation: tabSlide 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes tabSlide {
-      from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.995);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    /* Glass card reflection */
-    .glass-card {
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-    }
-    /* Animated gradient outline */
-    .gradient-border-active {
-      position: relative;
-    }
-    .gradient-border-active::before {
-      content: '';
-      position: absolute;
-      inset: -2px;
-      border-radius: 18px;
-      padding: 2px;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6, #06b6d4);
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask-composite: exclude;
-      pointer-events: none;
-    }
   </style>
 </head>
-<body class="bg-slate-100 min-h-screen flex items-center justify-center p-3 sm:p-6 lg:p-8 selection:bg-blue-500 selection:text-white">
+<body class="bg-[#F4F8FC] min-h-screen flex items-center justify-center p-3 sm:p-6 lg:p-8 selection:bg-blue-100 selection:text-slate-900">
 
-  <!-- Main Split Card Container -->
-  <div class="relative z-10 w-full max-w-5xl rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 grid grid-cols-1 lg:grid-cols-12 my-auto bg-white transition-all">
+  <div class="relative z-10 w-full max-w-6xl rounded-2xl overflow-hidden shadow-xl border border-[#E2E8F0] grid grid-cols-1 lg:grid-cols-12 my-auto bg-white">
     
     <!-- ============================================================ -->
-    <!-- LEFT SIDE: Creative High-Tech Hero & Visual Branding        -->
+    <!-- LEFT SIDE: ICT Assist service information -->
     <!-- ============================================================ -->
-    <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 text-white relative flex flex-col justify-between p-6 sm:p-9 lg:p-10 overflow-hidden min-h-[340px] lg:min-h-[700px] border-b lg:border-b-0 lg:border-r border-slate-800">
-      
-      <!-- Background IT Command Center Image with Subtle Overlay -->
-      <img
-        src="assets/images/it-login-banner.jpg"
-        alt="ICT Operations Center"
-        class="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity scale-105 filter contrast-125 pointer-events-none"
-        onerror="this.src='https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1400&q=80'"
-      />
-      <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-900/60 pointer-events-none"></div>
-
-      <!-- Top Branding Section -->
-      <div class="relative z-10">
-        <div class="flex items-center gap-3.5 mb-5">
-          <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-500 to-cyan-400 flex items-center justify-center text-white shadow-lg shadow-blue-500/30 ring-1 ring-white/20">
+    <div class="lg:col-span-5 flex flex-col gap-7 p-6 sm:p-8 lg:p-9 border-b lg:border-b-0 lg:border-r border-[#E2E8F0] bg-[#F4F8FC] text-[#1E293B]">
+      <header>
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-xl bg-[#EAF3FF] text-[#2563EB] flex items-center justify-center border border-[#D5E6FC]">
             <i data-lucide="monitor" class="w-6 h-6"></i>
           </div>
           <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-display">ICT Assist</h1>
-            <p class="text-[11px] font-semibold text-blue-300 tracking-wider uppercase">Enterprise IT Service Desk</p>
+            <h1 class="text-2xl sm:text-3xl font-bold text-[#1E293B]">ICT Assist</h1>
+            <p class="mt-0.5 text-[11px] font-bold tracking-wider uppercase text-[#2563EB]">ICT Service Desk</p>
           </div>
         </div>
-
-        <p class="text-slate-300 text-xs sm:text-sm leading-relaxed max-w-sm font-normal">
-          Next-generation automated incident ticketing, real-time technician dispatching, and resolution workflow portal.
+        <p class="mt-5 max-w-sm text-sm leading-6 text-[#64748B]">
+          A centralized platform for reporting, managing, and tracking ICT service requests.
         </p>
+      </header>
 
-        <!-- Live Metrics / Feature Pills with Vibrant Gradient Accents -->
-        <div class="grid grid-cols-2 gap-2 mt-5">
-          <div class="bg-white/10 backdrop-blur-md p-2.5 rounded-xl border border-white/10 shadow-sm flex items-center gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <i data-lucide="activity" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <span class="text-[10px] text-slate-300 block font-medium">SLA Resolution</span>
-              <span class="text-xs font-bold text-emerald-300 font-display">99.8% Online</span>
-            </div>
-          </div>
-
-          <div class="bg-white/10 backdrop-blur-md p-2.5 rounded-xl border border-white/10 shadow-sm flex items-center gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
-              <i data-lucide="zap" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <span class="text-[10px] text-slate-300 block font-medium">Avg Dispatch</span>
-              <span class="text-xs font-bold text-cyan-300 font-display">&lt; 15 Mins</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Middle Feature Cards: 3 Role Highlights with Custom Colors -->
-      <div class="relative z-10 my-6 space-y-2.5 hidden sm:block">
-        <div class="bg-gradient-to-r from-blue-900/40 to-slate-900/60 backdrop-blur-md p-3 rounded-2xl text-xs text-slate-200 flex items-center gap-3 border border-blue-500/30 hover:border-blue-400/50 transition">
-          <div class="w-8 h-8 rounded-xl bg-blue-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/40">
-            <i data-lucide="user" class="w-4 h-4"></i>
-          </div>
-          <div>
-            <span class="font-bold text-white block">Employee Portal</span>
-            <span class="text-blue-200/80 text-[11px]">Instant self-service ticket submission &amp; tracking.</span>
-          </div>
-        </div>
-
-        <div class="bg-gradient-to-r from-purple-900/40 to-slate-900/60 backdrop-blur-md p-3 rounded-2xl text-xs text-slate-200 flex items-center gap-3 border border-purple-500/30 hover:border-purple-400/50 transition">
-          <div class="w-8 h-8 rounded-xl bg-purple-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-purple-500/40">
-            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
-          </div>
-          <div>
-            <span class="font-bold text-white block">Coordinator Control</span>
-            <span class="text-purple-200/80 text-[11px]">Central helpdesk triage &amp; technician assignment.</span>
-          </div>
-        </div>
-
-        <div class="bg-gradient-to-r from-emerald-900/40 to-slate-900/60 backdrop-blur-md p-3 rounded-2xl text-xs text-slate-200 flex items-center gap-3 border border-emerald-500/30 hover:border-emerald-400/50 transition">
-          <div class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/40">
-            <i data-lucide="wrench" class="w-4 h-4"></i>
-          </div>
-          <div>
-            <span class="font-bold text-white block">Technician Console</span>
-            <span class="text-emerald-200/80 text-[11px]">Field diagnostics, status notes &amp; resolution tools.</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bottom System Status Footer -->
-      <div class="relative z-10 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
-        <div class="flex items-center gap-2">
-          <span class="relative flex h-2.5 w-2.5">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+      <section aria-label="Service information" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-sm">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EAF3FF] text-[#2563EB]">
+            <i data-lucide="shield-check" class="h-5 w-5"></i>
           </span>
-          <span class="text-slate-300 font-medium text-[11px]">System Online • Apache &amp; MySQL</span>
+          <div>
+            <span class="block text-xs font-semibold text-[#64748B]">Ticket Tracking</span>
+            <span class="mt-0.5 block text-sm font-bold text-[#1E293B]">Real-Time</span>
+          </div>
         </div>
-        <span class="text-[11px] text-slate-400 font-medium">&copy; 2026 ICT Assist</span>
-      </div>
+        <div class="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-sm">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#10B981]">
+            <i data-lucide="badge-check" class="h-5 w-5"></i>
+          </span>
+          <div>
+            <span class="block text-xs font-semibold text-[#64748B]">ICT Dispatch</span>
+            <span class="mt-0.5 block text-sm font-bold text-[#1E293B]">Verified</span>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="self-service-heading" class="space-y-3">
+        <h2 id="self-service-heading" class="text-xs font-bold tracking-wider uppercase text-[#64748B]">Employee Self-Service Services</h2>
+        <article class="flex items-start gap-3.5 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EAF3FF] text-[#2563EB]">
+            <i data-lucide="plus-circle" class="h-5 w-5"></i>
+          </span>
+          <div>
+            <h3 class="text-sm font-bold text-[#1E293B]">Fast Incident Submission</h3>
+            <p class="mt-1 text-xs leading-5 text-[#64748B]">Report printer, network, software, and telephone issues easily.</p>
+          </div>
+        </article>
+        <article class="flex items-start gap-3.5 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EAF3FF] text-[#0EA5E9]">
+            <i data-lucide="activity" class="h-5 w-5"></i>
+          </span>
+          <div>
+            <h3 class="text-sm font-bold text-[#1E293B]">Real-Time Status Tracking</h3>
+            <p class="mt-1 text-xs leading-5 text-[#64748B]">Track ticket progress, technician assignments, and resolution updates.</p>
+          </div>
+        </article>
+        <article class="flex items-start gap-3.5 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#10B981]">
+            <i data-lucide="bell" class="h-5 w-5"></i>
+          </span>
+          <div>
+            <h3 class="text-sm font-bold text-[#1E293B]">Direct Notifications</h3>
+            <p class="mt-1 text-xs leading-5 text-[#64748B]">Receive notifications about technician assignments and ticket updates.</p>
+          </div>
+        </article>
+      </section>
 
     </div>
 
     <!-- ============================================================ -->
     <!-- RIGHT SIDE: The Interactive Form Card                        -->
     <!-- ============================================================ -->
-    <div class="lg:col-span-7 p-6 sm:p-9 md:p-11 flex flex-col justify-center glass-card relative">
+    <div class="lg:col-span-7 p-6 sm:p-9 md:p-11 flex flex-col justify-center bg-white relative">
       
       <!-- Top Segmented Switch Tabs (Sign In / Create Account) with Colorful Indicator -->
       <div class="flex justify-center mb-6">
@@ -224,8 +148,8 @@
 
       <!-- Inline Notification / Alert Box -->
       <div id="alert-box" class="hidden mb-5 p-3.5 rounded-2xl text-xs flex items-center gap-3 transition shadow-sm">
-        <i id="alert-icon" data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-        <span id="alert-message" class="font-medium"></span>
+        <span id="alert-icon-container" class="shrink-0 flex items-center"></span>
+        <span id="alert-message" class="font-medium flex-1"></span>
       </div>
 
       <!-- ============================================================ -->
@@ -241,64 +165,19 @@
 
         <form id="form-signin" method="POST" action="index.php" onsubmit="handleSignInSubmit(event)" class="space-y-4">
           <input type="hidden" name="action" value="login">
-          <input type="hidden" name="ajax" value="1">
           <input type="hidden" name="role" id="signin-role-input" value="employee">
 
-          <!-- Role Selection: "I'm signing in as" with 3 distinct vibrant cards -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                I'm signing in as
-              </label>
-              <span id="role-badge-indicator" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
-                Employee Mode
-              </span>
+          <!-- Corporate Employee Access Banner -->
+          <div class="p-3.5 rounded-2xl bg-[#EAF3FF] border border-[#D5E6FC] flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/20">
+              <i data-lucide="user" class="w-5 h-5"></i>
             </div>
-
-            <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
-              
-              <!-- Employee Card (Blue) -->
-              <button
-                type="button"
-                id="role-card-employee"
-                onclick="selectRoleCard('employee')"
-                class="role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-blue-600 bg-gradient-to-b from-blue-50/90 to-blue-50/30 text-blue-950 shadow-md shadow-blue-500/10 group cursor-pointer"
-              >
-                <div id="role-icon-box-employee" class="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center mb-2 shadow-sm shadow-blue-500/30 transition transform group-hover:scale-105">
-                  <i data-lucide="user" class="w-5 h-5"></i>
-                </div>
-                <span class="text-xs font-bold leading-tight">Employee</span>
-                <span class="text-[10px] text-blue-600 font-semibold mt-0.5">Requester</span>
-              </button>
-
-              <!-- Coordinator Card (Purple) -->
-              <button
-                type="button"
-                id="role-card-coordinator"
-                onclick="selectRoleCard('coordinator')"
-                class="role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-slate-200 bg-white hover:border-purple-300 text-slate-700 group cursor-pointer"
-              >
-                <div id="role-icon-box-coordinator" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mb-2 transition transform group-hover:scale-105">
-                  <i data-lucide="clipboard-list" class="w-5 h-5"></i>
-                </div>
-                <span class="text-xs font-bold leading-tight">Coordinator</span>
-                <span class="text-[10px] text-slate-400 font-medium mt-0.5">Helpdesk</span>
-              </button>
-
-              <!-- Technician Card (Emerald) -->
-              <button
-                type="button"
-                id="role-card-technician"
-                onclick="selectRoleCard('technician')"
-                class="role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-slate-200 bg-white hover:border-emerald-300 text-slate-700 group cursor-pointer"
-              >
-                <div id="role-icon-box-technician" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mb-2 transition transform group-hover:scale-105">
-                  <i data-lucide="wrench" class="w-5 h-5"></i>
-                </div>
-                <span class="text-xs font-bold leading-tight">Technician</span>
-                <span class="text-[10px] text-slate-400 font-medium mt-0.5">Field Staff</span>
-              </button>
-
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-800">Corporate Employee Portal</span>
+                <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Requester</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Sign in to report equipment issues, request support, and track your tickets.</p>
             </div>
           </div>
 
@@ -315,8 +194,9 @@
                 type="email"
                 id="signin-email"
                 name="email"
-                value="a.m.emandi@ictassist.com"
+                value=""
                 placeholder="you@company.com"
+                autocomplete="email"
                 required
                 class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 placeholder-slate-400 transition font-medium"
               />
@@ -345,8 +225,9 @@
                 type="password"
                 id="signin-password"
                 name="password"
-                value="Ict@12345"
+                value=""
                 placeholder="Enter your password"
+                autocomplete="current-password"
                 required
                 class="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 placeholder-slate-400 transition font-medium"
               />
@@ -372,14 +253,14 @@
               />
               <span>Keep me signed in</span>
             </label>
-            <span class="text-[11px] text-slate-400 font-medium">Demo: <code class="text-blue-600 font-bold">Ict@12345</code></span>
+            <span class="text-[11px] text-slate-400 font-medium">Secured employee login</span>
           </div>
 
-          <!-- Dynamic Gradient Submit Button -->
+          <!-- Submit Button -->
           <button
             type="submit"
             id="signin-submit-btn"
-            class="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm cursor-pointer"
+            class="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition duration-200 active:scale-[0.99] flex items-center justify-center space-x-2 text-sm cursor-pointer"
           >
             <span id="signin-btn-text">Sign In as Employee</span>
             <i id="signin-btn-spinner" data-lucide="arrow-right" class="w-4 h-4"></i>
@@ -398,34 +279,24 @@
           </button>
         </p>
 
-        <!-- Quick 1-Click Test Demo Logins Section with Vibrant Colored Chips -->
-        <div class="pt-4 border-t border-slate-100">
-          <p class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider text-center mb-2.5">
-            Quick 1-Click Demo Logins
-          </p>
-          <div class="grid grid-cols-3 gap-2 text-xs">
-            <button
-              type="button"
-              onclick="quickSignIn('employee')"
-              class="py-2.5 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 rounded-xl text-center font-bold shadow-xs hover:shadow-md hover:scale-[1.02] transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>👤</span> Employee
-            </button>
-            <button
-              type="button"
-              onclick="quickSignIn('coordinator')"
-              class="py-2.5 px-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 rounded-xl text-center font-bold shadow-xs hover:shadow-md hover:scale-[1.02] transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>📋</span> Coordinator
-            </button>
-            <button
-              type="button"
-              onclick="quickSignIn('technician')"
-              class="py-2.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 rounded-xl text-center font-bold shadow-xs hover:shadow-md hover:scale-[1.02] transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>🛠️</span> Technician
-            </button>
+        <!-- Separate Link to Internal Staff Portal -->
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-500 bg-slate-50 p-3 rounded-2xl border border-slate-200/60">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-[#EAF3FF] text-[#2563EB] flex items-center justify-center shrink-0">
+              <i data-lucide="shield" class="w-4 h-4"></i>
+            </span>
+            <div>
+              <span class="font-bold text-slate-700 block">ICT Coordinator or Support Staff?</span>
+              <span class="text-[10px] text-slate-400">Restricted internal console for technicians and dispatchers</span>
+            </div>
           </div>
+          <a
+            href="staff-login.php"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-blue-700 text-white shadow-sm transition active:scale-95 shrink-0"
+          >
+            <span>Staff Portal</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </a>
         </div>
 
       </div>
@@ -443,7 +314,6 @@
 
         <form id="form-register" method="POST" action="index.php" onsubmit="handleRegisterSubmit(event)" class="space-y-4">
           <input type="hidden" name="action" value="register">
-          <input type="hidden" name="ajax" value="1">
 
           <!-- Full name Input -->
           <div>
@@ -485,29 +355,58 @@
             </div>
           </div>
 
-          <!-- Role Select Dropdown -->
+          <!-- Department & Branch from Database -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="reg-branch" class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
+                Branch
+              </label>
+              <select
+                id="reg-branch"
+                name="branch_id"
+                class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 transition font-medium"
+              >
+                <option value="">No branch selected</option>
+              </select>
+            </div>
+            <div>
+              <label for="reg-department" class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
+                Department
+              </label>
+              <select
+                id="reg-department"
+                name="department_id"
+                class="w-full px-3 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 transition font-medium"
+              >
+                <option value="">No department selected</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Phone Input (Optional) -->
           <div>
-            <label for="reg-role" class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-              Role
+            <label for="reg-phone" class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
+              Phone <span class="text-slate-400 font-normal normal-case">(optional)</span>
             </label>
             <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-blue-600">
-                <i data-lucide="shield" class="w-4 h-4"></i>
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i data-lucide="phone" class="w-4 h-4"></i>
               </span>
-              <select
-                id="reg-role"
-                name="role"
-                onchange="updateRegisterRoleAccent(this.value)"
-                class="w-full appearance-none pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 cursor-pointer transition font-bold"
-              >
-                <option value="employee" selected>👤 Employee - Request assistance &amp; tickets</option>
-                <option value="coordinator">📋 Coordinator - Incident dispatch &amp; routing</option>
-                <option value="technician">🛠️ Technician - Field repair &amp; diagnostics</option>
-              </select>
-              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-500">
-                <i data-lucide="chevron-down" class="w-4 h-4"></i>
-              </div>
+              <input
+                type="text"
+                id="reg-phone"
+                name="phone"
+                placeholder="+94 7X XXX XXXX"
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 placeholder-slate-400 transition font-medium"
+              />
             </div>
+          </div>
+
+          <!-- Role is fixed to employee for public portal registration -->
+          <input type="hidden" name="role" value="employee">
+          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900 flex items-center gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-blue-600 shrink-0"></i>
+            <span>All public registrations receive standard <strong>Corporate Employee</strong> permissions.</span>
           </div>
 
           <!-- Password and Confirm Password in 2 Columns -->
@@ -525,9 +424,9 @@
                   type="password"
                   id="reg-password"
                   name="password"
-                  placeholder="8+ characters"
+                  placeholder="At least 12 characters"
                   required
-                  minlength="6"
+                  minlength="12"
                   oninput="checkPasswordStrength(this.value)"
                   class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 placeholder-slate-400 transition font-medium"
                 />
@@ -556,7 +455,7 @@
                   name="confirm_password"
                   placeholder="Repeat it"
                   required
-                  minlength="6"
+                  minlength="12"
                   class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900 placeholder-slate-400 transition font-medium"
                 />
                 <button
@@ -585,7 +484,7 @@
           <button
             type="submit"
             id="register-submit-btn"
-            class="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm mt-2 cursor-pointer"
+            class="w-full bg-[#2563EB] hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition duration-200 active:scale-[0.99] flex items-center justify-center space-x-2 text-sm mt-2 cursor-pointer"
           >
             <span id="register-btn-text">Create account</span>
             <i id="register-btn-icon" data-lucide="user-plus" class="w-4 h-4"></i>
@@ -609,70 +508,51 @@
 
   </div>
 
-  <!-- Forgot Password Demo Modal -->
+  <!-- Password Assistance Modal -->
   <div id="forgot-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden transition">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-      <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center mb-4 shadow-lg shadow-blue-500/30">
+      <div class="w-12 h-12 rounded-xl bg-[#2563EB] text-white flex items-center justify-center mb-4 shadow-sm">
         <i data-lucide="key-round" class="w-6 h-6"></i>
       </div>
       <h3 class="text-xl font-extrabold text-slate-900">Need Help Signing In?</h3>
       <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-        For this enterprise instance, test logins are pre-configured with the default demo password:
+        Enter your registered work email address below to notify the ICT Helpdesk Coordinator for password assistance.
       </p>
-      <div class="my-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 space-y-1.5">
-        <div class="flex items-center justify-between pb-1 border-b border-slate-200/60">
-          <span class="font-bold text-slate-600">Demo Password:</span>
-          <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-700 font-bold">Ict@12345</span>
+      <div id="forgot-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-medium"></div>
+      <form id="forgot-form" onsubmit="handleForgotSubmit(event)" class="mt-4 space-y-3">
+        <div>
+          <label for="forgot-email" class="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Work Email</label>
+          <input
+            type="email"
+            id="forgot-email"
+            name="email"
+            placeholder="you@company.com"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/15 focus:border-blue-500 text-slate-900"
+          />
         </div>
-        <div class="text-[11px] text-slate-500 pt-1">👤 Employee: a.m.emandi@ictassist.com</div>
-        <div class="text-[11px] text-slate-500">📋 Coordinator: coordinator@ictassist.com</div>
-        <div class="text-[11px] text-slate-500">🛠️ Technician: ratnasiri@ictassist.com</div>
-      </div>
-      <p class="text-[11px] text-slate-400 leading-normal">
-        In production, a secure password reset link will be dispatched automatically to your registered work mailbox.
-      </p>
-      <div class="mt-5 flex justify-end">
-        <button
-          type="button"
-          onclick="closeForgotPasswordModal()"
-          class="px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 text-white font-bold text-xs transition cursor-pointer"
-        >
-          Understood
-        </button>
-      </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onclick="closeForgotPasswordModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-xs transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            id="forgot-submit-btn"
+            class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
+          >
+            Request Reset
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
   <!-- Client-side Logic -->
   <script>
-    // Role Preset Data for 1-click test fill
-    const rolePresets = {
-      employee: {
-        email: 'a.m.emandi@ictassist.com',
-        password: 'Ict@12345',
-        title: 'Sign In as Employee',
-        badge: 'Employee Mode',
-        badgeClass: 'bg-blue-100 text-blue-700',
-        btnClass: 'w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm cursor-pointer'
-      },
-      coordinator: {
-        email: 'coordinator@ictassist.com',
-        password: 'Ict@12345',
-        title: 'Sign In as Coordinator',
-        badge: 'Coordinator Mode',
-        badgeClass: 'bg-purple-100 text-purple-700',
-        btnClass: 'w-full bg-gradient-to-r from-purple-600 via-fuchsia-600 to-purple-700 hover:from-purple-700 hover:to-fuchsia-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-purple-500/30 hover:shadow-purple-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm cursor-pointer'
-      },
-      technician: {
-        email: 'ratnasiri@ictassist.com',
-        password: 'Ict@12345',
-        title: 'Sign In as Technician',
-        badge: 'Technician Mode',
-        badgeClass: 'bg-emerald-100 text-emerald-700',
-        btnClass: 'w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm cursor-pointer'
-      }
-    };
-
     let currentRole = 'employee';
 
     // Switch between Sign in and Create account tabs
@@ -710,59 +590,23 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    // Role card selection with dynamic colorful themes
-    function selectRoleCard(role) {
-      currentRole = role;
-      document.getElementById('signin-role-input').value = role;
-
-      const roles = ['employee', 'coordinator', 'technician'];
-      roles.forEach(r => {
-        const card = document.getElementById('role-card-' + r);
-        const iconBox = document.getElementById('role-icon-box-' + r);
-        const subtext = card.querySelector('span:last-child');
-
-        if (r === role) {
-          if (role === 'employee') {
-            card.className = "role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-blue-600 bg-gradient-to-b from-blue-50/90 to-blue-50/30 text-blue-950 shadow-md shadow-blue-500/10 group cursor-pointer";
-            iconBox.className = "w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center mb-2 shadow-sm shadow-blue-500/30 transition transform group-hover:scale-105";
-            subtext.className = "text-[10px] text-blue-600 font-semibold mt-0.5";
-          } else if (role === 'coordinator') {
-            card.className = "role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-purple-600 bg-gradient-to-b from-purple-50/90 to-purple-50/30 text-purple-950 shadow-md shadow-purple-500/10 group cursor-pointer";
-            iconBox.className = "w-11 h-11 rounded-xl bg-gradient-to-tr from-purple-600 to-fuchsia-500 text-white flex items-center justify-center mb-2 shadow-sm shadow-purple-500/30 transition transform group-hover:scale-105";
-            subtext.className = "text-[10px] text-purple-600 font-semibold mt-0.5";
-          } else if (role === 'technician') {
-            card.className = "role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-emerald-600 bg-gradient-to-b from-emerald-50/90 to-emerald-50/30 text-emerald-950 shadow-md shadow-emerald-500/10 group cursor-pointer";
-            iconBox.className = "w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center mb-2 shadow-sm shadow-emerald-500/30 transition transform group-hover:scale-105";
-            subtext.className = "text-[10px] text-emerald-600 font-semibold mt-0.5";
+    // Load Branches and Departments from MySQL for Registration
+    function loadRegistrationLookups() {
+      if (window.location.protocol === 'file:') return;
+      fetch('index.php?action=lookups', { headers: { 'Accept': 'application/json' } })
+        .then(res => res.json())
+        .then(data => {
+          if (!data || !data.success) return;
+          const branchSel = document.getElementById('reg-branch');
+          const deptSel = document.getElementById('reg-department');
+          if (branchSel && Array.isArray(data.branches)) {
+            branchSel.innerHTML = '<option value="">No branch selected</option>' + data.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
           }
-        } else {
-          card.className = "role-card flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition duration-200 border-slate-200 bg-white hover:border-slate-300 text-slate-700 group cursor-pointer";
-          iconBox.className = "w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mb-2 transition transform group-hover:scale-105";
-          subtext.className = "text-[10px] text-slate-400 font-medium mt-0.5";
-        }
-      });
-
-      // Update button style & title to match role
-      const config = rolePresets[role];
-      if (config) {
-        document.getElementById('signin-btn-text').innerText = config.title;
-        document.getElementById('signin-submit-btn').className = config.btnClass;
-        
-        const badge = document.getElementById('role-badge-indicator');
-        badge.innerText = config.badge;
-        badge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full ${config.badgeClass}`;
-
-        document.getElementById('signin-email').value = config.email;
-        document.getElementById('signin-password').value = config.password;
-      }
-
-      if (window.lucide) lucide.createIcons();
-    }
-
-    // 1-Click quick sign in
-    function quickSignIn(role) {
-      selectRoleCard(role);
-      handleSignInSubmit();
+          if (deptSel && Array.isArray(data.departments)) {
+            deptSel.innerHTML = '<option value="">No department selected</option>' + data.departments.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+          }
+        })
+        .catch(() => {});
     }
 
     // Password strength meter
@@ -791,18 +635,6 @@
       }
     }
 
-    // Role select dropdown accent changer
-    function updateRegisterRoleAccent(role) {
-      const btn = document.getElementById('register-submit-btn');
-      if (role === 'coordinator') {
-        btn.className = "w-full bg-gradient-to-r from-purple-600 via-fuchsia-600 to-purple-700 hover:from-purple-700 hover:to-fuchsia-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-purple-500/30 hover:shadow-purple-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm mt-2 cursor-pointer";
-      } else if (role === 'technician') {
-        btn.className = "w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm mt-2 cursor-pointer";
-      } else {
-        btn.className = "w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition duration-200 transform active:scale-[0.99] flex items-center justify-center space-x-2 text-sm mt-2 cursor-pointer";
-      }
-    }
-
     // Toggle password visibility (show/hide)
     function togglePasswordVisibility(inputId, iconId) {
       const input = document.getElementById(inputId);
@@ -820,25 +652,32 @@
     }
 
     // Alert Banner Helper
-    function showAlert(type, message) {
+    function showAlert(type, message, staffRedirect) {
       const alertBox = document.getElementById('alert-box');
       const alertMessage = document.getElementById('alert-message');
-      const alertIcon = document.getElementById('alert-icon');
+      const iconContainer = document.getElementById('alert-icon-container');
       if (!alertBox || !alertMessage) return;
 
       if (type === 'success') {
         alertBox.className = "mb-5 p-3.5 rounded-2xl text-xs flex items-center gap-3 transition bg-emerald-50 border border-emerald-200 text-emerald-800 shadow-sm";
-        alertIcon.setAttribute('data-lucide', 'check-circle-2');
-        alertIcon.className = "w-4 h-4 text-emerald-600 shrink-0";
+        if (iconContainer) {
+          iconContainer.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-600"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+        }
+        alertMessage.innerHTML = message;
       } else {
-        alertBox.className = "mb-5 p-3.5 rounded-2xl text-xs flex items-center gap-3 transition bg-red-50 border border-red-200 text-red-800 shadow-sm";
-        alertIcon.setAttribute('data-lucide', 'alert-circle');
-        alertIcon.className = "w-4 h-4 text-red-600 shrink-0";
+        alertBox.className = "mb-5 p-3.5 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition bg-red-50 border border-red-200 text-red-800 shadow-sm";
+        if (iconContainer) {
+          iconContainer.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-red-600"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12.01" y1="16" y2="16"/></svg>';
+        }
+        
+        let html = `<span>${message}</span>`;
+        if (staffRedirect) {
+          html += `<a href="${staffRedirect}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold text-[11px] shrink-0 transition">Open Staff Portal &rarr;</a>`;
+        }
+        alertMessage.innerHTML = html;
       }
 
-      alertMessage.innerText = message;
       alertBox.classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
     }
 
     // Sign in form AJAX submit
@@ -853,14 +692,13 @@
       if (alertBox) alertBox.classList.add('hidden');
 
       if (window.location.protocol === 'file:') {
-        alert('Please run ICT Assist via Apache / XAMPP (e.g. http://localhost/ict-assist/login.html) to interact with the database.');
-        window.location.href = 'dashboard.php';
+        showAlert('error', 'Please open ICT Assist via Apache / XAMPP (e.g. http://localhost/ict-assist/login.html).');
         return;
       }
 
-      const originalText = btnText.innerText;
-      btnText.innerText = 'Signing in...';
-      submitBtn.disabled = true;
+      const originalText = btnText ? btnText.innerText : 'Sign In as Employee';
+      if (btnText) btnText.innerText = 'Signing in...';
+      if (submitBtn) submitBtn.disabled = true;
 
       try {
         const formData = new FormData(form);
@@ -876,18 +714,16 @@
         const data = await response.json();
 
         if (response.ok && data.success) {
-          btnText.innerText = 'Redirecting...';
-          showAlert('success', 'Sign in verified! Entering dashboard...');
-          setTimeout(() => {
-            window.location.href = data.redirect || 'dashboard.php';
-          }, 350);
+          if (btnText) btnText.innerText = 'Entering Portal...';
+          window.location.href = data.redirect || 'dashboard.php';
+          return;
         } else {
-          showAlert('error', data.error || 'Invalid email or password.');
-          btnText.innerText = originalText;
-          submitBtn.disabled = false;
+          showAlert('error', data.error || 'Invalid email or password.', data.staff_redirect);
+          if (btnText) btnText.innerText = originalText;
+          if (submitBtn) submitBtn.disabled = false;
         }
       } catch (err) {
-        console.warn('AJAX sign in error, falling back to standard submit:', err);
+        console.warn('AJAX sign in error, submitting form directly:', err);
         form.submit();
       }
     }
@@ -950,9 +786,11 @@
       }
     }
 
-    // Forgot Password Modal
+    // Password Assistance Modal & Submit
     function openForgotPasswordModal() {
       const modal = document.getElementById('forgot-modal');
+      const fb = document.getElementById('forgot-feedback');
+      if (fb) fb.classList.add('hidden');
       if (modal) {
         modal.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
@@ -962,15 +800,52 @@
       const modal = document.getElementById('forgot-modal');
       if (modal) modal.classList.add('hidden');
     }
+    async function handleForgotSubmit(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const email = document.getElementById('forgot-email').value.trim();
+      const fb = document.getElementById('forgot-feedback');
+      const btn = document.getElementById('forgot-submit-btn');
+      if (!email || !fb) return;
 
-    // Check active session on load
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      try {
+        const fd = new FormData();
+        fd.append('action', 'forgot_password');
+        fd.append('email', email);
+        const res = await fetch('index.php', {
+          method: 'POST',
+          body: fd,
+          headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        fb.classList.remove('hidden');
+        if (res.ok && data.success) {
+          fb.className = 'mt-3 p-3 rounded-xl text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
+          fb.textContent = data.message;
+        } else {
+          fb.className = 'mt-3 p-3 rounded-xl text-xs font-medium bg-rose-50 border border-rose-200 text-rose-800';
+          fb.textContent = data.error || 'Unable to process request.';
+        }
+      } catch (err) {
+        fb.classList.remove('hidden');
+        fb.className = 'mt-3 p-3 rounded-xl text-xs font-medium bg-rose-50 border border-rose-200 text-rose-800';
+        fb.textContent = 'Network error. Please try again or contact your ICT Helpdesk Coordinator.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Request Reset';
+      }
+    }
+
+    // Check active session & load dynamic registration lookups on load
     if (window.location.protocol !== 'file:') {
+      loadRegistrationLookups();
       fetch('index.php?action=check_session', {
         headers: { 'Accept': 'application/json' }
       })
       .then(res => res.json())
       .then(data => {
-        if (data && data.logged_in) {
+        if (data && data.logged_in && data.user && data.user.role === 'employee') {
           window.location.href = 'dashboard.php';
         }
       })

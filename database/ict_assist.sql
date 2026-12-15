@@ -1,11 +1,10 @@
 -- =====================================================================
 -- ICT Assist - MySQL / MariaDB database (XAMPP compatible)
 -- Import via phpMyAdmin -> Import, or: mysql -u root < ict_assist.sql
--- Demo password for ALL seeded users: Ict@12345  (bcrypt, PHP password_verify)
+-- Schema-only setup. Existing databases and records are not dropped or modified.
 -- =====================================================================
 
-DROP DATABASE IF EXISTS ict_assist;
-CREATE DATABASE ict_assist CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS ict_assist CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE ict_assist;
 
 -- ---------------------------------------------------------------------
@@ -85,7 +84,7 @@ CREATE TABLE tickets (
   INDEX idx_tk_status (status),
   INDEX idx_tk_creator (created_by),
   INDEX idx_tk_tech (assigned_tech_id)
-) ENGINE=InnoDB AUTO_INCREMENT=2020;
+) ENGINE=InnoDB;
 
 -- Progress notes / timeline (replaces progressNotes[])
 CREATE TABLE ticket_updates (
@@ -175,78 +174,7 @@ LEFT JOIN tickets t ON t.assigned_tech_id = te.id
 GROUP BY te.id, u.name, u.avatar, u.profile_image, te.specialization, te.status;
 
 -- ---------------------------------------------------------------------
--- Seed data (taken from src/data/initialData.js)
+-- Standard ICT service categories used by the request workflow.
 -- ---------------------------------------------------------------------
 INSERT INTO categories (name) VALUES ('Hardware'),('Network'),('Software'),('Telephone');
-
-INSERT INTO branches (name) VALUES
- ('Colombo Main Office'),('Headquarters'),('Field Services'),('Kandy Branch'),('Galle Branch');
-
-INSERT INTO departments (name) VALUES
- ('Accounts & Finance'),('ICT Support & Dispatch'),('Hardware Maintenance'),
- ('Telecom & Admin'),('Server Room Admin'),('Finance'),('Human Resources'),
- ('Customer Service'),('Network Support'),('Software Support'),('Telephone Support');
-
--- users: 1 employee, 2 coordinator, 3-6 technicians, 7-8 other employees
-INSERT INTO users (id,name,full_name,email,password_hash,role,role_title,department_id,branch_id,phone,avatar) VALUES
- (1,'A.M.Rathnasiri','M.M.J.C. Deermini','a.m.emandi@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','employee','Employee',
-    (SELECT id FROM departments WHERE name='Accounts & Finance'),(SELECT id FROM branches WHERE name='Colombo Main Office'),'+94 77 123 4567','AR'),
- (2,'Sarah Jayasinghe','Sarah Jayasinghe','coordinator@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','coordinator','Helpdesk Coordinator',
-    (SELECT id FROM departments WHERE name='ICT Support & Dispatch'),(SELECT id FROM branches WHERE name='Headquarters'),'+94 71 987 6543','SJ'),
- (3,'K.P. Ratnasiri','K.P. Ratnasiri','ratnasiri@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','staff','Hardware Technician',
-    (SELECT id FROM departments WHERE name='Hardware Maintenance'),(SELECT id FROM branches WHERE name='Field Services'),'+94 70 555 1234','KR'),
- (4,'A.S. Fernando','A.S. Fernando','fernando@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','staff','Network Technician',
-    (SELECT id FROM departments WHERE name='Network Support'),(SELECT id FROM branches WHERE name='Field Services'),NULL,'AF'),
- (5,'M.E. Perera','M.E. Perera','perera@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','staff','Software Technician',
-    (SELECT id FROM departments WHERE name='Software Support'),(SELECT id FROM branches WHERE name='Field Services'),NULL,'MP'),
- (6,'N.L. Silva','N.L. Silva','silva@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','staff','Telephone Technician',
-    (SELECT id FROM departments WHERE name='Telephone Support'),(SELECT id FROM branches WHERE name='Field Services'),NULL,'NS'),
- (7,'Kamal Perera','Kamal Perera','kamal.perera@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','employee','Employee',
-    (SELECT id FROM departments WHERE name='Finance'),(SELECT id FROM branches WHERE name='Kandy Branch'),NULL,'KP'),
- (8,'Sunil Silva','Sunil Silva','sunil.silva@ictassist.com','$2y$10$uIUHDJEKpRjAbLL2i.8J1eV6CJNHgQKHBnXh/l6zZNo5JnIACWHZC','employee','Employee',
-    (SELECT id FROM departments WHERE name='Customer Service'),(SELECT id FROM branches WHERE name='Galle Branch'),NULL,'SS');
-
-INSERT INTO technicians (id,user_id,specialization,status) VALUES
- (1,3,'Hardware','Free'),(2,4,'Network','Free'),(3,5,'Software','Free'),(4,6,'Telephone','Busy');
-
-INSERT INTO notification_settings (user_id) SELECT id FROM users;
-
-INSERT INTO tickets (id,title,description,category_id,priority,status,department_id,branch_id,created_by,assigned_tech_id,attachment,created_at,resolved_at) VALUES
- (2020,'IP Phone extension 402 silent dial tone','VoIP phone screen functions properly but handset receiver produces no dial tone.',
-   4,'Medium','Resolved',(SELECT id FROM departments WHERE name='Customer Service'),(SELECT id FROM branches WHERE name='Galle Branch'),8,4,NULL,'2024-09-12 09:00:00','2024-09-13 15:00:00'),
- (2021,'Windows 11 update crash & Office suite','Outlook and Excel crashed continuously following automated security update KB503412.',
-   3,'Low','Resolved',(SELECT id FROM departments WHERE name='Human Resources'),(SELECT id FROM branches WHERE name='Colombo Main Office'),1,3,NULL,'2024-09-15 09:00:00','2024-09-17 16:30:00'),
- (2024,'Printer not working','Paper jam in main office network laser printer. Continuous error 50.4 displayed on control panel.',
-   1,'High','In Progress',(SELECT id FROM departments WHERE name='Telecom & Admin'),(SELECT id FROM branches WHERE name='Colombo Main Office'),1,1,'printer_error_screen.jpg','2024-09-18 09:00:00',NULL),
- (2025,'Server room AC filters maintenance','Quarterly cleaning and replacement of high-density air filters inside primary rack enclosures.',
-   1,'Medium','Pending',(SELECT id FROM departments WHERE name='Server Room Admin'),(SELECT id FROM branches WHERE name='Colombo Main Office'),1,NULL,NULL,'2024-09-19 09:00:00',NULL),
- (2026,'VPN Connection failing across subnet','Remote staff unable to establish IPsec VPN tunnel with ERP database. Gateway timeout.',
-   2,'High','Pending',(SELECT id FROM departments WHERE name='Finance'),(SELECT id FROM branches WHERE name='Kandy Branch'),7,NULL,NULL,'2024-09-20 09:00:00',NULL);
-
-INSERT INTO ticket_updates (ticket_id,author_id,note,new_status,created_at) VALUES
- (2020,2,'Assigned to N.L. Silva','In Progress','2024-09-12 10:00:00'),
- (2020,6,'Replaced RJ9 spiral cord',NULL,'2024-09-13 11:00:00'),
- (2020,6,'Tested audio loopback ok','Resolved','2024-09-13 15:00:00'),
- (2021,2,'Assigned to M.E. Perera','In Progress','2024-09-15 10:00:00'),
- (2021,5,'Rolled back faulty driver',NULL,'2024-09-16 10:00:00'),
- (2021,5,'Rebuilt Outlook cache',NULL,'2024-09-16 14:00:00'),
- (2021,5,'Issue confirmed fixed','Resolved','2024-09-17 16:30:00'),
- (2024,2,'Assigned to K.P. Ratnasiri','In Progress','2024-09-18 10:15:00'),
- (2024,3,'Inspected paper feed rollers',NULL,'2024-09-18 10:45:00'),
- (2024,3,'Awaiting spare roller assembly',NULL,'2024-09-18 14:00:00');
-
-INSERT INTO notifications (user_id,ticket_id,title,subtitle,type,is_read,created_at) VALUES
- (1,2024,'Technician assigned to your ticket #TX-2024','K.P. Ratnasiri (Hardware Technician) has been assigned to your request by Helpdesk Coordinator.','info',0,NOW()),
- (1,2024,'Progress update on ticket #TX-2024','Technician K.P. Ratnasiri: Awaiting spare roller assembly.','info',0,NOW()),
- (1,2025,'Ticket #TX-2025 submitted successfully','Your request \'Server room AC filters maintenance\' has been logged and sent to ICT dispatch.','info',0,NOW()),
- (1,2021,'Ticket #TX-2021 has been resolved','Technician M.E. Perera completed your request. Resolution: Rebuilt Outlook cache and confirmed fixed.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
- (2,2026,'High priority ticket #TX-2026 pending assignment','\'VPN Connection failing across subnet\' submitted by Kamal Perera (Finance, Kandy Branch) · Network · High priority.','warning',0,NOW()),
- (2,2025,'New ticket #TX-2025 awaiting assignment','\'Server room AC filters maintenance\' submitted by A.M.Rathnasiri (Server Room Admin) · Hardware · Medium priority.','info',0,NOW()),
- (2,2024,'Progress on #TX-2024 by K.P. Ratnasiri','Status: In Progress · Note: Awaiting spare roller assembly.','info',1,DATE_SUB(NOW(), INTERVAL 2 HOUR)),
- (2,2021,'Ticket #TX-2021 resolved by M.E. Perera','Windows update issue completed and verified.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
- (3,2024,'New task assigned #TX-2024','Helpdesk Coordinator assigned you to \'Printer not working\' (Hardware · High priority · Colombo Main Office).','warning',0,NOW()),
- (5,2021,'Task #TX-2021 marked resolved','You resolved \'Windows 11 update crash & Office suite\'.','success',1,DATE_SUB(NOW(), INTERVAL 1 DAY)),
- (7,2026,'High priority ticket #TX-2026 submitted','Your high-priority request \'VPN Connection failing across subnet\' was received by ICT dispatch.','warning',0,NOW()),
- (8,2020,'Ticket #TX-2020 has been resolved','Technician N.L. Silva resolved your IP Phone issue.','success',1,DATE_SUB(NOW(), INTERVAL 2 DAY)),
- (6,2020,'Task #TX-2020 marked resolved','You resolved \'IP Phone extension 402 silent dial tone\'.','success',1,DATE_SUB(NOW(), INTERVAL 2 DAY));
 

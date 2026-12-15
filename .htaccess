@@ -8,6 +8,6 @@
   RewriteRule ^reports\.html$ reports.php [L,QSA]
   RewriteRule ^notifications\.html$ notifications.php [L,QSA]
   RewriteRule ^profile\.html$ profile.php [L,QSA]
-  RewriteRule ^coordinator-dashboard\.html$ switch_view.php?role=coordinator [R=302,L,QSA]
-  RewriteRule ^staff-dashboard\.html$ switch_view.php?role=staff [R=302,L,QSA]
+  RewriteRule ^coordinator-dashboard\.html$ dashboard.php [R=302,L,QSA]
+  RewriteRule ^staff-dashboard\.html$ dashboard.php [R=302,L,QSA]
 </IfModule>

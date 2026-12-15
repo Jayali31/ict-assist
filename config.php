@@ -1,14 +1,36 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
+  ini_set('session.use_strict_mode', '1');
+  ini_set('session.use_only_cookies', '1');
+  session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'httponly' => true,
+    'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'samesite' => 'Lax',
+  ]);
   session_start();
 }
-$pdo = new PDO('mysql:host=localhost;dbname=ict_assist;charset=utf8mb4', 'root', '', [
-  PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-function e($s){ return htmlspecialchars((string)$s, ENT_QUOTES); }
+try {
+  $dbHost = getenv('ICT_ASSIST_DB_HOST') ?: 'localhost';
+  $dbName = getenv('ICT_ASSIST_DB_NAME') ?: 'ict_assist';
+  $dbUser = getenv('ICT_ASSIST_DB_USER') ?: 'root';
+  $dbPassword = getenv('ICT_ASSIST_DB_PASSWORD') ?: '';
+  $pdo = new PDO("mysql:host={$dbHost};dbname={$dbName};charset=utf8mb4", $dbUser, $dbPassword, [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+  ]);
+} catch (PDOException $e) {
+  error_log('Database connection failed: ' . $e->getMessage());
+  http_response_code(500);
+  exit('Database connection unavailable. Please contact the ICT administrator.');
+}
+function e($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function q($sql, $p = []){ global $pdo; $s = $pdo->prepare($sql); $s->execute($p); return $s; }
-function me(){
+function me($refresh = false){
   if (empty($_SESSION['u']['id'])) return null;
   static $cached = null;
+  if ($refresh) $cached = null;
   if ($cached !== null) return $cached;
   try {
     $row = q("SELECT id, name, full_name, email, role, avatar, profile_image FROM users WHERE id=? AND is_active=1", [$_SESSION['u']['id']])->fetch();
@@ -17,33 +39,102 @@ function me(){
       $cached = $_SESSION['u'];
       return $cached;
     }
-  } catch (Exception $e) {}
-  return $_SESSION['u'];
+    // Account deactivated or deleted: invalidate session
+    $_SESSION['u'] = null;
+    unset($_SESSION['u']);
+    $cached = null;
+    return null;
+  } catch (Exception $e) {
+    error_log('me() lookup error: ' . $e->getMessage());
+  }
+  return $_SESSION['u'] ?? null;
 }
+function refreshMe(){ return me(true); }
 function need($role = null){
-  if (!me()) { header('Location: login.html'); exit; }
-  if ($role && me()['role'] !== $role) { http_response_code(403); exit('Forbidden'); }
+  $u = me();
+  if (!$u) {
+    if ($role === 'coordinator' || $role === 'staff') {
+      header('Location: staff-login.php');
+    } else {
+      header('Location: login.html');
+    }
+    exit;
+  }
+  if ($role && $u['role'] !== $role) {
+    http_response_code(403);
+    head('Access Denied');
+    echo '<div class="max-w-md mx-auto mt-12 bg-white rounded-3xl p-8 border border-slate-200 text-center shadow-sm">
+            <div class="w-14 h-14 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="shield-alert" class="w-7 h-7"></i>
+            </div>
+            <h2 class="text-lg font-bold text-slate-800">Permission Restricted</h2>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">This section is restricted to authorized '.e(ucfirst($role)).' accounts. Your current account permissions do not grant access to this feature.</p>
+            <a href="dashboard.php" class="inline-flex items-center gap-2 mt-5 bg-slate-900 text-white font-semibold text-xs px-5 py-2.5 rounded-xl hover:bg-slate-800 transition">Return to My Dashboard</a>
+          </div>';
+    foot();
+    exit;
+  }
 }
 function csrf(){ return $_SESSION['t'] ?? ($_SESSION['t'] = bin2hex(random_bytes(16))); }
 function check(){
   if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $token = $_POST['t'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
-           || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
-           || isset($_POST['ajax']);
-    if ($isAjax && me()) {
-      return;
-    }
-    if (!hash_equals(csrf(), (string)$token)) {
-      exit('Bad token');
+    if (!is_string($token) || $token === '' || !hash_equals(csrf(), $token)) {
+      $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+             || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+      http_response_code(403);
+      if ($isAjax) {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => 'Invalid or expired security token. Please refresh the page and try again.']);
+      } else {
+        echo 'Invalid or expired security token. Please go back, refresh the page, and try again.';
+      }
+      exit;
     }
   }
 }
 function tok(){ return '<input type="hidden" name="t" value="'.csrf().'">'; }
+function validateAndSaveUpload($file, $prefix = 'file_', $allowPdf = false, $maxBytes = 10485760){
+  if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+    return ['success' => false, 'error' => 'File upload failed. Please choose a valid file.'];
+  }
+  if (($file['size'] ?? 0) <= 0 || $file['size'] > $maxBytes) {
+    $mb = round($maxBytes / (1024 * 1024));
+    return ['success' => false, 'error' => "File size must be under {$mb}MB."];
+  }
+  $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+  $allowedMimeToExt = [
+    'image/jpeg' => ['jpg', 'jpeg'],
+    'image/png'  => ['png'],
+    'image/gif'  => ['gif'],
+    'image/webp' => ['webp'],
+  ];
+  if ($allowPdf) {
+    $allowedMimeToExt['application/pdf'] = ['pdf'];
+  }
+  $finfo = new finfo(FILEINFO_MIME_TYPE);
+  $mime = $finfo->file($file['tmp_name']);
+  if (!$mime || !isset($allowedMimeToExt[$mime]) || !in_array($ext, $allowedMimeToExt[$mime], true)) {
+    return ['success' => false, 'error' => $allowPdf ? 'Invalid file type. Allowed: JPG, PNG, GIF, WEBP, or PDF.' : 'Invalid image type. Allowed: JPG, PNG, GIF, or WEBP.'];
+  }
+  if ($mime !== 'application/pdf' && @getimagesize($file['tmp_name']) === false) {
+    return ['success' => false, 'error' => 'The selected file is not a valid image.'];
+  }
+  $uploadDir = __DIR__ . '/uploads';
+  if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true)) {
+    return ['success' => false, 'error' => 'Server upload directory is unavailable.'];
+  }
+  $filename = $prefix . bin2hex(random_bytes(8)) . '.' . $ext;
+  if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $filename)) {
+    return ['success' => false, 'error' => 'Failed to save uploaded file.'];
+  }
+  return ['success' => true, 'filename' => $filename];
+}
 function notify($uid, $tid, $title, $sub, $type = 'info', $prefKey = null){
-  if ($prefKey) {
+  $allowedPrefs = ['ticket_status_changes', 'tech_assigned'];
+  if ($prefKey && in_array($prefKey, $allowedPrefs, true)) {
     try {
-      $pref = q("SELECT $prefKey FROM notification_settings WHERE user_id=?", [$uid])->fetch();
+      $pref = q("SELECT `$prefKey` FROM notification_settings WHERE user_id=?", [$uid])->fetch();
       if ($pref && isset($pref[$prefKey]) && (int)$pref[$prefKey] === 0) {
         return; // User opted out in notification settings
       }
@@ -298,19 +389,6 @@ function head($t){
     echo '        <span class="block text-[11px] text-slate-400 capitalize">'.e($role).'</span>';
     echo '      </span>';
     echo '    </a>';
-    echo '    <p class="text-xs text-slate-400">Switch view</p>';
-    echo '    <div class="grid grid-cols-2 gap-2">';
-    if ($role === 'employee') {
-      echo '      <a href="switch_view.php?role=coordinator" class="py-2 bg-white/10 text-center rounded-lg hover:bg-purple-600 text-white text-xs font-medium transition">Coordinator</a>';
-      echo '      <a href="switch_view.php?role=staff" class="py-2 bg-white/10 text-center rounded-lg hover:bg-emerald-600 text-white text-xs font-medium transition">Staff</a>';
-    } elseif ($role === 'coordinator') {
-      echo '      <a href="switch_view.php?role=employee" class="py-2 bg-white/10 text-center rounded-lg hover:bg-purple-600 text-white text-xs font-medium transition">Employee</a>';
-      echo '      <a href="switch_view.php?role=staff" class="py-2 bg-white/10 text-center rounded-lg hover:bg-purple-600 text-white text-xs font-medium transition">Staff</a>';
-    } else {
-      echo '      <a href="switch_view.php?role=employee" class="py-2 bg-white/10 text-center rounded-lg hover:bg-blue-600 text-white text-xs font-medium transition">Employee</a>';
-      echo '      <a href="switch_view.php?role=coordinator" class="py-2 bg-white/10 text-center rounded-lg hover:bg-purple-600 text-white text-xs font-medium transition">Coordinator</a>';
-    }
-    echo '    </div>';
     echo '    <a href="logout.php" class="flex items-center justify-center gap-2 p-2 text-rose-400 hover:bg-rose-500/10 rounded-xl transition font-medium"><i data-lucide="log-out" class="w-4 h-4"></i>Sign Out</a>';
     echo '  </div>';
     echo '</aside>';
@@ -324,7 +402,7 @@ function head($t){
     echo '      <h2 class="font-display text-base font-bold text-slate-900">'.e($t).'</h2>';
     echo '    </div>';
     echo '    <div class="flex items-center gap-4">';
-    echo '      <span class="hidden sm:flex items-center gap-2 text-xs text-slate-400"><span class="pulse-dot w-2 h-2 rounded-full bg-emerald-500"></span>All systems running</span>';
+    echo '      <span class="hidden sm:flex items-center gap-2 text-xs text-slate-400">ICT Assist Service Desk</span>';
     echo '      <a href="notifications.php" class="relative text-amber-500 hover:text-amber-600 transition" aria-label="Notifications">';
     echo '        <i data-lucide="bell" class="w-5 h-5"></i>';
     if ($n > 0) {

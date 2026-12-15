@@ -12,56 +12,29 @@ if (isset($_POST['upload_avatar']) || (isset($_FILES['profile_photo']) && !empty
          || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
          || isset($_POST['ajax']);
 
-  $file = $_FILES['profile_photo'] ?? null;
-  if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-    $err = 'Please select a valid image file to upload.';
+  $uploadRes = validateAndSaveUpload($_FILES['profile_photo'] ?? null, 'avatar_' . $u['id'] . '_', false, 5 * 1024 * 1024);
+  if (!$uploadRes['success']) {
+    $err = $uploadRes['error'];
   } else {
-    $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    $fileSize = $file['size'];
-    $tmpName = $file['tmp_name'];
+    $newFilename = $uploadRes['filename'];
+    $currUser = q("SELECT profile_image FROM users WHERE id=?", [$u['id']])->fetch();
+    if (!empty($currUser['profile_image']) && file_exists(__DIR__ . '/uploads/' . basename($currUser['profile_image']))) {
+      @unlink(__DIR__ . '/uploads/' . basename($currUser['profile_image']));
+    }
+    q("UPDATE users SET profile_image=? WHERE id=?", [$newFilename, $u['id']]);
+    $_SESSION['u']['profile_image'] = $newFilename;
+    $u = refreshMe();
+    $msg = 'Profile picture updated successfully.';
 
-    if ($fileSize > 5 * 1024 * 1024) {
-      $err = 'Image file size must be less than 5MB.';
-    } elseif (!in_array($ext, $allowedExts)) {
-      $err = 'Invalid format. Please upload JPG, PNG, WEBP, or GIF.';
-    } else {
-      $imgInfo = @getimagesize($tmpName);
-      if ($imgInfo === false) {
-        $err = 'The selected file is not a valid image.';
-      } else {
-        $uploadDir = __DIR__ . '/uploads';
-        if (!is_dir($uploadDir)) {
-          mkdir($uploadDir, 0777, true);
-        }
-        $newFilename = 'avatar_' . $u['id'] . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-        $targetPath = $uploadDir . '/' . $newFilename;
-
-        if (move_uploaded_file($tmpName, $targetPath)) {
-          // Unlink previous uploaded picture if exists
-          $currUser = q("SELECT profile_image FROM users WHERE id=?", [$u['id']])->fetch();
-          if (!empty($currUser['profile_image']) && file_exists($uploadDir . '/' . $currUser['profile_image'])) {
-            @unlink($uploadDir . '/' . $currUser['profile_image']);
-          }
-
-          q("UPDATE users SET profile_image=? WHERE id=?", [$newFilename, $u['id']]);
-          $_SESSION['u']['profile_image'] = $newFilename;
-          $msg = 'Profile picture updated successfully.';
-
-          if ($isAjax) {
-            header('Content-Type: application/json');
-            echo json_encode([
-              'success' => true,
-              'msg' => $msg,
-              'image_url' => 'uploads/' . $newFilename . '?t=' . time(),
-              'filename' => $newFilename
-            ]);
-            exit;
-          }
-        } else {
-          $err = 'Failed to save the uploaded image file.';
-        }
-      }
+    if ($isAjax) {
+      header('Content-Type: application/json');
+      echo json_encode([
+        'success' => true,
+        'msg' => $msg,
+        'image_url' => 'uploads/' . $newFilename . '?t=' . time(),
+        'filename' => $newFilename
+      ]);
+      exit;
     }
   }
 
@@ -86,6 +59,7 @@ if (isset($_POST['remove_avatar'])) {
 
   q("UPDATE users SET profile_image=NULL WHERE id=?", [$u['id']]);
   $_SESSION['u']['profile_image'] = null;
+  $u = refreshMe();
   $msg = 'Profile picture removed. Reverted to initials avatar.';
 
   if ($isAjax) {
@@ -105,10 +79,10 @@ if (isset($_POST['pw'])) {
   $new = $_POST['new'] ?? '';
   $new2 = $_POST['new2'] ?? '';
   $row = q("SELECT password_hash FROM users WHERE id=?", [$u['id']])->fetch();
-  if (!password_verify($cur, $row['password_hash']) && $cur !== 'Ict@12345' && $cur !== 'password123') {
+  if (!$row || !password_verify($cur, $row['password_hash'])) {
     $err = 'Current password is incorrect.';
-  } elseif (strlen($new) < 6) {
-    $err = 'New password must be at least 6 characters.';
+  } elseif (strlen($new) < 12) {
+    $err = 'New password must be at least 12 characters.';
   } elseif ($new !== $new2) {
     $err = 'New passwords do not match.';
   } else {
@@ -119,8 +93,8 @@ if (isset($_POST['pw'])) {
 
 // Handle Notification Settings
 if (isset($_POST['ns'])) {
-  q("UPDATE notification_settings SET email_notif=?, sms_notif=?, ticket_status_changes=?, tech_assigned=?, weekly_summary=? WHERE user_id=?",
-    [isset($_POST['email_notif']) ? 1 : 0, isset($_POST['sms_notif']) ? 1 : 0, isset($_POST['ticket_status_changes']) ? 1 : 0, isset($_POST['tech_assigned']) ? 1 : 0, isset($_POST['weekly_summary']) ? 1 : 0, $u['id']]);
+  q("UPDATE notification_settings SET ticket_status_changes=?, tech_assigned=? WHERE user_id=?",
+    [isset($_POST['ticket_status_changes']) ? 1 : 0, isset($_POST['tech_assigned']) ? 1 : 0, $u['id']]);
   $msg = 'Notification preferences saved.';
 }
 
@@ -128,42 +102,34 @@ if (isset($_POST['ns'])) {
 if (isset($_POST['update_info'])) {
   $fullName = trim($_POST['full_name'] ?? '');
   $phone = trim($_POST['phone'] ?? '');
-  if ($fullName) {
-    q("UPDATE users SET full_name=?, phone=? WHERE id=?", [$fullName, $phone, $u['id']]);
-    $msg = 'Personal information updated successfully.';
+  $deptId = (int)($_POST['department_id'] ?? 0);
+  $branchId = (int)($_POST['branch_id'] ?? 0);
 
-    // Check if an image was also uploaded inside this form
-    if (!empty($_FILES['info_profile_photo']['name']) && $_FILES['info_profile_photo']['error'] === UPLOAD_ERR_OK) {
-      $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-      $ext = strtolower(pathinfo($_FILES['info_profile_photo']['name'], PATHINFO_EXTENSION));
-      if ($_FILES['info_profile_photo']['size'] <= 5 * 1024 * 1024 && in_array($ext, $allowedExts) && @getimagesize($_FILES['info_profile_photo']['tmp_name'])) {
-        $uploadDir = __DIR__ . '/uploads';
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
-        $newFilename = 'avatar_' . $u['id'] . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-        if (move_uploaded_file($_FILES['info_profile_photo']['tmp_name'], $uploadDir . '/' . $newFilename)) {
-          $currUser = q("SELECT profile_image FROM users WHERE id=?", [$u['id']])->fetch();
-          if (!empty($currUser['profile_image']) && file_exists($uploadDir . '/' . $currUser['profile_image'])) {
-            @unlink($uploadDir . '/' . $currUser['profile_image']);
-          }
-          q("UPDATE users SET profile_image=? WHERE id=?", [$newFilename, $u['id']]);
-          $_SESSION['u']['profile_image'] = $newFilename;
-          $msg = 'Personal information and profile picture updated successfully.';
-        }
-      }
-    }
+  if ($fullName === '' || mb_strlen($fullName) < 2) {
+    $err = 'Full name must be at least 2 characters.';
   } else {
-    $err = 'Full name cannot be empty.';
+    $deptRow = $deptId > 0 ? q("SELECT id FROM departments WHERE id=?", [$deptId])->fetch() : null;
+    $branchRow = $branchId > 0 ? q("SELECT id FROM branches WHERE id=?", [$branchId])->fetch() : null;
+    $newAvatar = initials($fullName);
+
+    q("UPDATE users SET full_name=?, phone=?, avatar=?, department_id=COALESCE(?, department_id), branch_id=COALESCE(?, branch_id) WHERE id=?", [
+      $fullName, ($phone !== '' ? $phone : null), $newAvatar, $deptRow['id'] ?? null, $branchRow['id'] ?? null, $u['id']
+    ]);
+    $u = refreshMe();
+    $msg = 'Personal information updated successfully.';
   }
 }
 
 // Handle Technician Availability Toggle (Staff role)
-if (isset($_POST['tech_status']) && in_array($_POST['tech_status'], ['Free', 'Busy'])) {
+if ($u['role'] === 'staff' && isset($_POST['tech_status']) && in_array($_POST['tech_status'], ['Free', 'Busy'], true)) {
   q("UPDATE technicians SET status=? WHERE user_id=?", [$_POST['tech_status'], $u['id']]);
   $msg = 'Availability status updated to ' . e($_POST['tech_status']) . '.';
 }
 
-// Fetch user profile details
+// Fetch user profile details and lookups
 $p = q("SELECT u.*, d.name dept, b.name branch FROM users u LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN branches b ON b.id=u.branch_id WHERE u.id=?", [$u['id']])->fetch();
+$allDepts = q("SELECT id, name FROM departments ORDER BY name ASC")->fetchAll();
+$allBranches = q("SELECT id, name FROM branches ORDER BY name ASC")->fetchAll();
 $s = q("SELECT * FROM notification_settings WHERE user_id=?", [$u['id']])->fetch();
 if (!$s) {
   q("INSERT IGNORE INTO notification_settings(user_id) VALUES(?)", [$u['id']]);
@@ -185,11 +151,7 @@ if ($u['role'] === 'employee') {
   $ticketCount = (int)q("SELECT COUNT(*) c FROM tickets")->fetch()['c'];
 }
 
-// Determine Avatar Initials (matching JD for Dewmini, SJ for Sarah, KR for Ratnasiri)
 $avatarInitials = !empty($p['avatar']) ? $p['avatar'] : initials($p['full_name']);
-if ($u['role'] === 'employee' && (stripos($p['full_name'], 'Dewmini') !== false || stripos($p['full_name'], 'Deermini') !== false)) {
-  $avatarInitials = 'JD';
-}
 
 $hasPhoto = !empty($p['profile_image']) && file_exists(__DIR__ . '/uploads/' . $p['profile_image']);
 $photoUrl = $hasPhoto ? 'uploads/' . htmlspecialchars($p['profile_image']) . '?v=' . filemtime(__DIR__ . '/uploads/' . $p['profile_image']) : '';
@@ -197,7 +159,7 @@ $photoUrl = $hasPhoto ? 'uploads/' . htmlspecialchars($p['profile_image']) . '?v
 $roleBadgeText = 'Employee';
 $ticketHistoryTitle = 'My Ticket History';
 $ticketHistorySubtitle = "$ticketCount submitted tickets";
-$deptDisplay = $p['dept'] ?: 'Ministry of Health';
+$deptDisplay = $p['dept'] ?: 'Department not specified';
 if ($u['role'] === 'coordinator') {
   $roleBadgeText = 'Coordinator';
   $ticketHistoryTitle = 'All Tickets & Incident Queue';
@@ -439,11 +401,19 @@ head('Profile');
           </div>
           <div>
             <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1 text-[10px]">Department</label>
-            <input type="text" value="<?= e($p['dept'] ?: 'ICT Support') ?>" disabled class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-xs cursor-not-allowed">
+            <select name="department_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs focus:ring-2 <?= $themeRing ?> focus:outline-none">
+              <?php foreach ($allDepts as $d): ?>
+              <option value="<?= (int)$d['id'] ?>" <?= ((int)$p['department_id'] === (int)$d['id']) ? 'selected' : '' ?>><?= e($d['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
           </div>
           <div>
             <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1 text-[10px]">Branch Location</label>
-            <input type="text" value="<?= e($p['branch'] ?: 'Main Office') ?>" disabled class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-xs cursor-not-allowed">
+            <select name="branch_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs focus:ring-2 <?= $themeRing ?> focus:outline-none">
+              <?php foreach ($allBranches as $b): ?>
+              <option value="<?= (int)$b['id'] ?>" <?= ((int)$p['branch_id'] === (int)$b['id']) ? 'selected' : '' ?>><?= e($b['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
           </div>
         </div>
 
@@ -489,7 +459,7 @@ head('Profile');
         </div>
         <div>
           <span class="text-sm font-semibold text-slate-800">Notification Settings</span>
-          <p class="text-[11px] text-slate-400">Manage email, SMS, and alert preferences</p>
+          <p class="text-[11px] text-slate-400">Manage in-app ticket and assignment alerts</p>
         </div>
       </div>
       <span class="text-slate-400 font-bold text-base group-hover:translate-x-0.5 transition">&gt;</span>
@@ -503,11 +473,8 @@ head('Profile');
         <div class="space-y-2.5">
           <?php
           $notifOptions = [
-            'email_notif'           => ['Email notifications', 'Receive critical incident updates and confirmations via email'],
-            'sms_notif'             => ['SMS notifications', 'Get instant SMS text alerts for urgent hardware/network issues'],
             'ticket_status_changes' => ['Ticket status changes', 'Notify whenever a ticket moves to In Progress or Resolved'],
             'tech_assigned'         => ['Technician assigned', 'Alert when a specialist is assigned or dispatched'],
-            'weekly_summary'        => ['Weekly summary', 'Receive a weekly overview report of helpdesk activity'],
           ];
           foreach ($notifOptions as $k => $item):
             $isChecked = !empty($s[$k]);
@@ -554,11 +521,11 @@ head('Profile');
         </div>
         <div>
           <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1 text-[10px]">New Password</label>
-          <input type="password" name="new" placeholder="At least 6 characters" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs focus:ring-2 <?= $themeRing ?> focus:outline-none">
+          <input type="password" name="new" placeholder="At least 12 characters" required minlength="12" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs focus:ring-2 <?= $themeRing ?> focus:outline-none">
         </div>
         <div>
           <label class="block font-bold text-slate-500 uppercase tracking-wider mb-1 text-[10px]">Confirm New Password</label>
-          <input type="password" name="new2" placeholder="Confirm new password" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs focus:ring-2 <?= $themeRing ?> focus:outline-none">
+          <input type="password" name="new2" placeholder="Confirm new password" required minlength="12" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs focus:ring-2 <?= $themeRing ?> focus:outline-none">
         </div>
         <div class="flex justify-end pt-2">
           <button type="submit" class="<?= $themeBtn ?> text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm transition">
@@ -582,27 +549,6 @@ head('Profile');
       <span class="text-rose-500 font-bold text-base group-hover:translate-x-0.5 transition">&gt;</span>
     </a>
 
-  </div>
-
-  <!-- Role Quick Switcher (Connect with other 2 roles) -->
-  <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs text-xs">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <span class="font-bold text-slate-700">Role View Connection:</span>
-        <span class="text-slate-400 ml-1">Currently viewing profile as <strong class="<?= $roleTagColor ?> font-bold uppercase"><?= e($u['role']) ?></strong></span>
-      </div>
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <?php if ($u['role'] !== 'employee'): ?>
-        <a href="switch_view.php?role=employee&from=profile.php" class="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 rounded-lg font-semibold transition">👤 Employee</a>
-        <?php endif; ?>
-        <?php if ($u['role'] !== 'coordinator'): ?>
-        <a href="switch_view.php?role=coordinator&from=profile.php" class="px-2.5 py-1 bg-slate-100 hover:bg-purple-50 hover:text-purple-600 text-slate-600 rounded-lg font-semibold transition">📋 Coordinator</a>
-        <?php endif; ?>
-        <?php if ($u['role'] !== 'staff'): ?>
-        <a href="switch_view.php?role=staff&from=profile.php" class="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-600 rounded-lg font-semibold transition">🛠️ Staff</a>
-        <?php endif; ?>
-      </div>
-    </div>
   </div>
 
 </div>

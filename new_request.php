@@ -10,101 +10,122 @@ $info = q("SELECT u.department_id, u.branch_id, d.name dept, b.name branch
            LEFT JOIN branches b ON b.id=u.branch_id 
            WHERE u.id=?", [$u['id']])->fetch();
 
+$allBranches = q("SELECT id, name FROM branches ORDER BY name ASC")->fetchAll();
+$allDepts    = q("SELECT id, name FROM departments ORDER BY name ASC")->fetchAll();
+$allCats     = q("SELECT id, name FROM categories ORDER BY id ASC")->fetchAll();
+$defaultCategory = $allCats[0] ?? null;
+$categoryIcons = ['Hardware' => 'cpu', 'Network' => 'wifi', 'Software' => 'app-window', 'Telephone' => 'phone'];
+
 $err = '';
 $toast = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $rawCat = trim($_POST['category'] ?? 'Hardware');
-  // Strip emojis if present, e.g. "🖨️ Printer" -> "Printer"
-  $cleanCatName = trim(preg_replace('/[\x{1F600}-\x{1F64F}\x{1F300}-\x{1F5FF}\x{1F680}-\x{1F6FF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}]/u', '', $rawCat));
-  if (empty($cleanCatName)) $cleanCatName = 'Hardware';
+  $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+         || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
 
-  $catMap = [
-    'Printer'   => 1,
-    'Hardware'  => 1,
-    'Network'   => 2,
-    'Software'  => 3,
-    'Telephone' => 4
-  ];
-
+  $rawCat = trim($_POST['category'] ?? '');
   $catId = (int)($_POST['category_id'] ?? 0);
-  if (!$catId) {
-    $catId = $catMap[$cleanCatName] ?? 1;
+  $catRow = $catId > 0 ? q("SELECT id, name FROM categories WHERE id=?", [$catId])->fetch() : null;
+  if (!$catRow) {
+    $catRow = $rawCat !== '' ? q("SELECT id, name FROM categories WHERE name=?", [$rawCat])->fetch() : null;
+  }
+  if (!$catRow) {
+    $err = 'Please select a valid request category.';
+    $catId = 0;
+    $catName = '';
+  } else {
+    $catId = (int)$catRow['id'];
+    $catName = $catRow['name'];
+  }
+
+  $branchId = (int)($_POST['branch_id'] ?? $info['branch_id'] ?? 0);
+  $deptId   = (int)($_POST['department_id'] ?? $info['department_id'] ?? 0);
+  $branchRow = $branchId > 0 ? q("SELECT id, name FROM branches WHERE id=?", [$branchId])->fetch() : null;
+  $deptRow   = $deptId > 0 ? q("SELECT id, name FROM departments WHERE id=?", [$deptId])->fetch() : null;
+  if (!$err && (($branchId > 0 && !$branchRow) || ($deptId > 0 && !$deptRow))) {
+    $err = 'Please select a valid branch and department.';
   }
 
   $pri = trim($_POST['priority'] ?? 'Medium');
-  if (!in_array($pri, ['High', 'Medium', 'Low'])) {
+  if (!in_array($pri, ['High', 'Medium', 'Low'], true)) {
     $pri = 'Medium';
   }
 
   $desc = trim($_POST['description'] ?? '');
   $title = trim($_POST['title'] ?? '');
-  if (!$title && $desc) {
-    $title = $cleanCatName . ' - ' . (strlen($desc) > 60 ? substr($desc, 0, 57) . '...' : $desc);
+  if ($title === '' && $desc !== '') {
+    $title = ($catName !== '' ? $catName . ' - ' : '') . (mb_strlen($desc) > 60 ? mb_substr($desc, 0, 57) . '...' : $desc);
   }
+  $title = mb_substr($title, 0, 200);
 
-  if (!$desc) {
+  if ($desc === '') {
     $err = 'Please enter a description for your request.';
+  } elseif (mb_strlen($desc) > 2000) {
+    $err = 'Description must be 2000 characters or fewer.';
   }
 
   $file = null;
   $uploadField = !empty($_FILES['photo']['name']) ? 'photo' : (!empty($_FILES['file']['name']) ? 'file' : null);
-  if (!$err && $uploadField && !empty($_FILES[$uploadField]['name'])) {
-    $ext = strtolower(pathinfo($_FILES[$uploadField]['name'], PATHINFO_EXTENSION));
-    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf']) || $_FILES[$uploadField]['size'] > 10 * 1024 * 1024) {
-      $err = 'Attachment must be an image (jpg/png/gif/webp) or PDF under 10MB.';
+  if (!$err && $uploadField) {
+    $uploadRes = validateAndSaveUpload($_FILES[$uploadField], 'tk_', true, 10 * 1024 * 1024);
+    if (!$uploadRes['success']) {
+      $err = $uploadRes['error'];
     } else {
-      $file = bin2hex(random_bytes(8)) . '.' . $ext;
-      move_uploaded_file($_FILES[$uploadField]['tmp_name'], __DIR__ . '/uploads/' . $file);
+      $file = $uploadRes['filename'];
     }
   }
 
   if (!$err) {
-    q("INSERT INTO tickets(title, description, category_id, priority, department_id, branch_id, created_by, attachment) 
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
-      [$title, $desc, $catId, $pri, $info['department_id'], $info['branch_id'], $u['id'], $file]);
-    
-    $id = $pdo->lastInsertId();
-    q("INSERT INTO ticket_updates(ticket_id, author_id, note) VALUES(?, ?, ?)", 
-      [$id, $u['id'], 'Ticket submitted by ' . $u['name']]);
+    try {
+      $pdo->beginTransaction();
+      q("INSERT INTO tickets(title, description, category_id, priority, department_id, branch_id, created_by, attachment) 
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+        [$title, $desc, $catId, $pri, $deptRow['id'] ?? null, $branchRow['id'] ?? null, $u['id'], $file]);
 
-    // Fetch category and department details for rich coordinator alerts
-    $catRow = q("SELECT name FROM categories WHERE id=?", [$catId])->fetch();
-    $catName = $catRow ? $catRow['name'] : 'General';
-    $deptName = !empty($info['department']) ? $info['department'] : 'General Office';
+      $id = (int)$pdo->lastInsertId();
+      q("INSERT INTO ticket_updates(ticket_id, author_id, note) VALUES(?, ?, ?)", 
+        [$id, $u['id'], 'Ticket submitted by ' . $u['name']]);
 
-    // 1. Notify Coordinators to review and dispatch technician
-    $coordTitle = ($pri === 'High' ? "High priority ticket #TX-$id pending assignment" : "New ticket #TX-$id awaiting assignment");
-    $coordSub = "'$title' submitted by {$u['name']} ($deptName) · $catName · $pri priority.";
-    foreach (q("SELECT id FROM users WHERE role='coordinator'")->fetchAll() as $c) {
-      notify($c['id'], $id, $coordTitle, $coordSub, $pri === 'High' ? 'warning' : 'info');
-    }
+      $coordTitle = ($pri === 'High' ? "High priority ticket #TX-$id pending assignment" : "New ticket #TX-$id awaiting assignment");
+      $deptSummary = $deptRow ? " ({$deptRow['name']})" : '';
+      $coordSub = "'$title' submitted by {$u['name']}{$deptSummary} · $catName · $pri priority.";
+      foreach (q("SELECT id FROM users WHERE role='coordinator' AND is_active=1")->fetchAll() as $c) {
+        notify($c['id'], $id, $coordTitle, $coordSub, $pri === 'High' ? 'warning' : 'info');
+      }
 
-    // 2. Notify submitting employee with submission confirmation
-    notify(
-      $u['id'], 
-      $id, 
-      "Ticket #TX-$id submitted successfully", 
-      "Your request '$title' has been received and sent to ICT dispatch for technician assignment.", 
-      $pri === 'High' ? 'warning' : 'info'
-    );
+      notify(
+        $u['id'], 
+        $id, 
+        "Ticket #TX-$id submitted successfully", 
+        "Your request '$title' has been received and sent to ICT dispatch for technician assignment.", 
+        $pri === 'High' ? 'warning' : 'info'
+      );
+      $pdo->commit();
 
-    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
-           || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
-           || isset($_POST['ajax']);
+      if ($isAjax) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'success'   => true,
+          'redirect'  => "ticket.php?id=$id",
+          'ticket_id' => $id,
+          'message'   => 'Request submitted successfully.'
+        ]);
+        exit;
+      }
 
-    if ($isAjax) {
-      header('Content-Type: application/json');
-      echo json_encode([
-        'success'   => true,
-        'redirect'  => "ticket.php?id=$id",
-        'ticket_id' => $id,
-        'message'   => 'Request submitted successfully.'
-      ]);
+      header("Location: ticket.php?id=$id");
       exit;
+    } catch (Exception $e) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      error_log('Ticket creation failed: ' . $e->getMessage());
+      $err = 'Unable to save your request right now. Please try again.';
     }
+  }
 
-    header("Location: ticket.php?id=$id");
+  if ($isAjax && $err) {
+    header('Content-Type: application/json');
+    http_response_code(422);
+    echo json_encode(['success' => false, 'error' => $err]);
     exit;
   }
 }
@@ -350,8 +371,8 @@ head('New Request');
 
   <form id="requestForm" action="new_request.php" method="POST" enctype="multipart/form-data" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 md:p-8 space-y-8">
     <?= tok() ?>
-    <input type="hidden" name="category" id="category-input" value="Printer">
-    <input type="hidden" name="category_id" id="category-id-input" value="1">
+    <input type="hidden" name="category" id="category-input" value="<?= e($defaultCategory['name'] ?? '') ?>">
+    <input type="hidden" name="category_id" id="category-id-input" value="<?= (int)($defaultCategory['id'] ?? 0) ?>">
     <input type="hidden" name="priority" id="priority-input" value="Medium">
 
     <section>
@@ -359,11 +380,21 @@ head('New Request');
       <div class="grid sm:grid-cols-2 gap-4">
         <label for="branch" class="block text-sm font-semibold">Branch name
           <span class="relative mt-1.5 block"><i data-lucide="building-2" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-          <input id="branch" readonly value="<?= e($info['branch'] ?: 'Colombo Main Office') ?>" class="field w-full border border-slate-300 rounded-xl pl-10 pr-3 py-3 font-medium bg-slate-50 text-slate-600"></span>
+          <select id="branch" name="branch_id" class="field w-full border border-slate-300 rounded-xl pl-10 pr-3 py-3 font-medium bg-white text-slate-700">
+            <option value="">Not specified</option>
+            <?php foreach ($allBranches as $b): ?>
+            <option value="<?= (int)$b['id'] ?>" <?= ((int)($info['branch_id'] ?? 0) === (int)$b['id']) ? 'selected' : '' ?>><?= e($b['name']) ?></option>
+            <?php endforeach; ?>
+          </select></span>
         </label>
         <label for="dept" class="block text-sm font-semibold">Department
           <span class="relative mt-1.5 block"><i data-lucide="briefcase" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-          <input id="dept" readonly value="<?= e($info['dept'] ?: 'Accounts & Finance') ?>" class="field w-full border border-slate-300 rounded-xl pl-10 pr-3 py-3 font-medium bg-slate-50 text-slate-600"></span>
+          <select id="dept" name="department_id" class="field w-full border border-slate-300 rounded-xl pl-10 pr-3 py-3 font-medium bg-white text-slate-700">
+            <option value="">Not specified</option>
+            <?php foreach ($allDepts as $d): ?>
+            <option value="<?= (int)$d['id'] ?>" <?= ((int)($info['department_id'] ?? 0) === (int)$d['id']) ? 'selected' : '' ?>><?= e($d['name']) ?></option>
+            <?php endforeach; ?>
+          </select></span>
         </label>
       </div>
     </section>
@@ -371,17 +402,16 @@ head('New Request');
     <fieldset>
       <legend class="font-head font-bold text-lg mb-4">What kind of problem is it?</legend>
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <label class="tile cat relative"><input type="radio" name="category_choice" value="Printer" data-id="1" checked><div class="border border-slate-200 bg-slate-50 rounded-2xl py-4 flex flex-col items-center gap-2 text-sm font-semibold"><span class="ico w-10 h-10 rounded-xl bg-white text-blue-600 grid place-items-center"><i data-lucide="printer" class="w-5 h-5"></i></span>Printer</div></label>
-        <label class="tile cat relative"><input type="radio" name="category_choice" value="Hardware" data-id="1"><div class="border border-slate-200 bg-slate-50 rounded-2xl py-4 flex flex-col items-center gap-2 text-sm font-semibold"><span class="ico w-10 h-10 rounded-xl bg-white text-blue-600 grid place-items-center"><i data-lucide="cpu" class="w-5 h-5"></i></span>Hardware</div></label>
-        <label class="tile cat relative"><input type="radio" name="category_choice" value="Network" data-id="2"><div class="border border-slate-200 bg-slate-50 rounded-2xl py-4 flex flex-col items-center gap-2 text-sm font-semibold"><span class="ico w-10 h-10 rounded-xl bg-white text-blue-600 grid place-items-center"><i data-lucide="wifi" class="w-5 h-5"></i></span>Network</div></label>
-        <label class="tile cat relative"><input type="radio" name="category_choice" value="Software" data-id="3"><div class="border border-slate-200 bg-slate-50 rounded-2xl py-4 flex flex-col items-center gap-2 text-sm font-semibold"><span class="ico w-10 h-10 rounded-xl bg-white text-blue-600 grid place-items-center"><i data-lucide="app-window" class="w-5 h-5"></i></span>Software</div></label>
-        <label class="tile cat relative"><input type="radio" name="category_choice" value="Telephone" data-id="4"><div class="border border-slate-200 bg-slate-50 rounded-2xl py-4 flex flex-col items-center gap-2 text-sm font-semibold"><span class="ico w-10 h-10 rounded-xl bg-white text-blue-600 grid place-items-center"><i data-lucide="phone" class="w-5 h-5"></i></span>Telephone</div></label>
+        <?php if (!$allCats): ?><p class="col-span-full text-sm text-rose-700">No request categories are configured. Contact your ICT administrator.</p><?php endif; ?>
+        <?php foreach ($allCats as $index => $category): ?>
+        <label class="tile cat relative"><input type="radio" name="category_choice" value="<?= e($category['name']) ?>" data-id="<?= (int)$category['id'] ?>" <?= $index === 0 ? 'checked' : '' ?>><div class="border border-slate-200 bg-slate-50 rounded-2xl py-4 flex flex-col items-center gap-2 text-sm font-semibold"><span class="ico w-10 h-10 rounded-xl bg-white text-blue-600 grid place-items-center"><i data-lucide="<?= e($categoryIcons[$category['name']] ?? 'ticket') ?>" class="w-5 h-5"></i></span><?= e($category['name']) ?></div></label>
+        <?php endforeach; ?>
       </div>
     </fieldset>
 
     <fieldset>
       <legend class="font-head font-bold text-lg mb-1">How urgent is it?</legend>
-      <p id="priHint" class="text-sm text-slate-500 mb-4">Medium: we aim to respond within 4 hours.</p>
+      <p id="priHint" class="text-sm text-slate-500 mb-4">Medium: routine issue affecting your work.</p>
       <div class="grid grid-cols-3 gap-3">
         <label class="tile pri-high relative"><input type="radio" name="priority_choice" value="High"><div class="border-2 border-slate-200 bg-slate-50 rounded-2xl py-3.5 text-center font-bold text-sm text-slate-500"><span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 mr-1.5"></span>High</div></label>
         <label class="tile pri-medium relative"><input type="radio" name="priority_choice" value="Medium" checked><div class="border-2 border-slate-200 bg-slate-50 rounded-2xl py-3.5 text-center font-bold text-sm text-slate-500"><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 mr-1.5"></span>Medium</div></label>
@@ -389,9 +419,15 @@ head('New Request');
       </div>
     </fieldset>
 
-    <section>
-      <div class="flex items-end justify-between mb-4"><label for="desc" class="font-head font-bold text-lg">Describe what happened</label><span id="count" class="text-xs text-slate-400">0 / 500</span></div>
-      <textarea id="desc" name="description" rows="4" maxlength="500" required placeholder="What stopped working, and what have you already tried?" class="field w-full border border-slate-300 rounded-xl px-4 py-3 text-sm resize-y">The printer on 3rd floor is not responding. Tried restarting but same issue persists.</textarea>
+    <section class="space-y-4">
+      <div>
+        <label for="title" class="font-head font-bold text-lg block mb-2">Issue summary <span class="text-xs font-medium text-slate-400">(optional)</span></label>
+        <input id="title" name="title" type="text" maxlength="200" value="<?= e($_POST['title'] ?? '') ?>" placeholder="Short summary (e.g. Floor 3 Laser Printer offline)" class="field w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm">
+      </div>
+      <div>
+        <div class="flex items-end justify-between mb-2"><label for="desc" class="font-head font-bold text-lg">Describe what happened</label><span id="count" class="text-xs text-slate-400">0 / 500</span></div>
+        <textarea id="desc" name="description" rows="4" maxlength="500" required placeholder="What stopped working, and what have you already tried?" class="field w-full border border-slate-300 rounded-xl px-4 py-3 text-sm resize-y"><?= e($_POST['description'] ?? '') ?></textarea>
+      </div>
     </section>
 
     <section>
@@ -426,14 +462,15 @@ head('New Request');
 
   const priorityInput = document.getElementById('priority-input');
   const priorityHints = {
-    High: 'Respond within 1 hour. Use for anything stopping work for a whole team.',
-    Medium: 'Respond within 4 hours.',
-    Low: 'Respond within 2 working days.'
+    High: 'Urgent issue significantly disrupting work.',
+    Medium: 'Routine issue affecting your work.',
+    Low: 'Non-urgent issue or request.'
   };
   const updateFormPreview = () => {
-    const priority = document.querySelector('[name="priority_choice"]:checked').value;
-    const hint = priorityHints[priority];
-    document.getElementById('priHint').textContent = priority + ': ' + hint.charAt(0).toLowerCase() + hint.slice(1).replace(/^respond/, 'we aim to respond');
+    const priorityChoice = document.querySelector('[name="priority_choice"]:checked');
+    if (!priorityChoice) return;
+    const priority = priorityChoice.value;
+    document.getElementById('priHint').textContent = priority + ': ' + priorityHints[priority];
     priorityInput.value = priority;
     document.getElementById('count').textContent = document.getElementById('desc').value.length + ' / 500';
   };
@@ -501,7 +538,6 @@ head('New Request');
     btnText.textContent = 'Submitting...';
 
     const formData = new FormData(form);
-    formData.append('ajax', '1');
 
     try {
       const res = await fetch('new_request.php', {

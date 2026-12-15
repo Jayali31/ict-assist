@@ -4,10 +4,10 @@ need();
 $u = me();
 
 if ($u['role'] === 'employee') {
-  $rows = q("SELECT * FROM v_tickets WHERE created_by=(SELECT name FROM users WHERE id=?) ORDER BY id DESC", [$u['id']])->fetchAll();
+  $rows = q("SELECT v.* FROM v_tickets v JOIN tickets t ON t.id=v.id WHERE t.created_by=? ORDER BY v.id DESC", [$u['id']])->fetchAll();
 } elseif ($u['role'] === 'staff') {
   $tech = q("SELECT id FROM technicians WHERE user_id=?", [$u['id']])->fetch();
-  $rows = q("SELECT * FROM v_tickets WHERE assigned_tech_id=? ORDER BY id DESC", [$tech['id'] ?? 0])->fetchAll();
+  $rows = $tech ? q("SELECT * FROM v_tickets WHERE assigned_tech_id=? ORDER BY id DESC", [$tech['id']])->fetchAll() : [];
 } else {
   $rows = q("SELECT * FROM v_tickets ORDER BY id DESC")->fetchAll();
 }
@@ -15,19 +15,23 @@ if ($u['role'] === 'employee') {
 $ticketsData = [];
 foreach ($rows as $r) {
   $ticketsData[] = [
-    'id'         => $r['id'],
-    'ticket_no'  => $r['ticket_no'],
-    'title'      => $r['title'],
-    'category'   => $r['category'],
-    'priority'   => $r['priority'],
-    'status'     => $r['status'],
-    'branch'     => $r['branch'] ?: 'Main Branch',
-    'department' => $r['department'] ?: '',
-    'assignedTo' => $r['assigned_to'] ?: '',
+    'id'            => (int)$r['id'],
+    'ticket_no'     => $r['ticket_no'],
+    'title'         => $r['title'],
+    'description'   => $r['description'],
+    'category'      => $r['category'],
+    'priority'      => $r['priority'],
+    'status'        => $r['status'],
+    'branch'        => $r['branch'] ?: 'Branch not specified',
+    'department'    => $r['department'] ?: '',
+    'createdBy'     => $r['created_by'] ?: '',
+    'assignedTo'    => $r['assigned_to'] ?: '',
     'assignedPhoto' => $r['assigned_to_photo'] ?: '',
-    'created_at' => substr($r['created_at'], 0, 10)
+    'created_at'    => substr($r['created_at'], 0, 10)
   ];
 }
+
+$cats = q("SELECT name FROM categories ORDER BY name ASC")->fetchAll(PDO::FETCH_COLUMN);
 
 head('Ticket Status');
 ?>
@@ -43,12 +47,45 @@ head('Ticket Status');
 </style>
 
 <div class="ticket-status-page">
+  <?php if (isset($_GET['deleted'])): ?>
+  <div class="mb-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-2">
+    <span class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>Ticket has been removed.</span>
+    <a href="ticket_status.php" class="text-emerald-700 hover:underline">Dismiss</a>
+  </div>
+  <?php endif; ?>
+
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <h2 class="font-head font-extrabold text-2xl md:text-3xl text-slate-900">Incident ticket status</h2>
-      <p class="text-sm text-slate-500 mt-1">Track and filter the current status of all support incidents.</p>
+      <p class="text-sm text-slate-500 mt-1">Track, search, filter, and sort support incidents from the live database.</p>
     </div>
     <div id="tabs" class="flex flex-wrap gap-1 bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm" role="tablist" aria-label="Filter tickets by status"></div>
+  </div>
+
+  <!-- Search, Category, Priority & Sort Controls -->
+  <div class="mt-4 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="relative">
+      <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+      <input type="search" id="searchInput" placeholder="Search ticket #, title, branch..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white">
+    </div>
+    <select id="catFilter" class="rounded-xl border border-slate-200 text-xs py-2 px-3 bg-slate-50 font-medium text-slate-700">
+      <option value="All">All Categories</option>
+      <?php foreach ($cats as $catName): ?>
+      <option value="<?= e($catName) ?>"><?= e($catName) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <select id="priFilter" class="rounded-xl border border-slate-200 text-xs py-2 px-3 bg-slate-50 font-medium text-slate-700">
+      <option value="All">All Priorities</option>
+      <option value="High">High Priority</option>
+      <option value="Medium">Medium Priority</option>
+      <option value="Low">Low Priority</option>
+    </select>
+    <select id="sortOrder" class="rounded-xl border border-slate-200 text-xs py-2 px-3 bg-slate-50 font-medium text-slate-700">
+      <option value="newest">Sort: Newest First</option>
+      <option value="oldest">Sort: Oldest First</option>
+      <option value="priority">Sort: Highest Priority</option>
+      <option value="status">Sort: Status</option>
+    </select>
   </div>
 
   <div class="overflow-x-auto mt-4 -mx-2 px-2">
@@ -68,8 +105,8 @@ head('Ticket Status');
   </div>
   <div id="empty" class="hidden text-center py-14 bg-white rounded-3xl border border-dashed border-slate-300">
     <i data-lucide="inbox" class="w-10 h-10 mx-auto text-slate-300"></i>
-    <p class="font-head font-bold mt-3">No tickets here</p>
-    <p class="text-sm text-slate-500">Try another status.</p>
+    <p class="font-head font-bold mt-3">No matching tickets</p>
+    <p class="text-sm text-slate-500">Adjust your search or filters to view tickets.</p>
   </div>
 </div>
 
@@ -78,14 +115,14 @@ const userRole = <?= json_encode($u['role']) ?>;
 const tickets = <?= json_encode($ticketsData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 const catIcon = { Printer: 'printer', Hardware: 'cpu', Network: 'wifi', Software: 'app-window', Telephone: 'phone' };
 const priorities = {
-  High: { hex: '#ef4444', pill: 'bg-red-50 text-red-700', dot: 'bg-red-500' },
-  Medium: { hex: '#fbbf24', pill: 'bg-amber-50 text-amber-800', dot: 'bg-amber-400' },
-  Low: { hex: '#22c55e', pill: 'bg-green-50 text-green-700', dot: 'bg-green-500' }
+  High: { hex: '#ef4444', pill: 'bg-red-50 text-red-700', dot: 'bg-red-500', rank: 1 },
+  Medium: { hex: '#fbbf24', pill: 'bg-amber-50 text-amber-800', dot: 'bg-amber-400', rank: 2 },
+  Low: { hex: '#22c55e', pill: 'bg-green-50 text-green-700', dot: 'bg-green-500', rank: 3 }
 };
 const statuses = {
-  Pending: { pill: userRole === 'coordinator' ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-blue-50 text-blue-700', fill: userRole === 'coordinator' ? 'bg-purple-600' : 'bg-blue-600', step: 1 },
-  'In Progress': { pill: 'bg-amber-50 text-amber-800', fill: 'bg-amber-400', step: 3 },
-  Resolved: { pill: 'bg-emerald-50 text-emerald-700', fill: 'bg-emerald-500', step: 4 }
+  Pending: { pill: userRole === 'coordinator' ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-blue-50 text-blue-700', fill: userRole === 'coordinator' ? 'bg-purple-600' : 'bg-blue-600', step: 1, rank: 1 },
+  'In Progress': { pill: 'bg-amber-50 text-amber-800', fill: 'bg-amber-400', step: 3, rank: 2 },
+  Resolved: { pill: 'bg-emerald-50 text-emerald-700', fill: 'bg-emerald-500', step: 4, rank: 3 }
 };
 const statusFilters = ['All', 'Pending', 'In Progress', 'Resolved'];
 let activeFilter = 'All';
@@ -94,6 +131,41 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
+}
+
+function getFilteredSortedRows() {
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const cat = document.getElementById('catFilter').value;
+  const pri = document.getElementById('priFilter').value;
+  const sort = document.getElementById('sortOrder').value;
+
+  const filtered = tickets.filter(t => {
+    if (activeFilter !== 'All' && t.status !== activeFilter) return false;
+    if (cat !== 'All' && t.category !== cat) return false;
+    if (pri !== 'All' && t.priority !== pri) return false;
+    if (q !== '') {
+      const hay = `${t.ticket_no} ${t.title} ${t.description} ${t.branch} ${t.department} ${t.createdBy} ${t.assignedTo}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (sort === 'oldest') return a.id - b.id;
+    if (sort === 'priority') {
+      const ra = (priorities[a.priority] || priorities.Medium).rank;
+      const rb = (priorities[b.priority] || priorities.Medium).rank;
+      return ra !== rb ? ra - rb : b.id - a.id;
+    }
+    if (sort === 'status') {
+      const sa = (statuses[a.status] || statuses.Pending).rank;
+      const sb = (statuses[b.status] || statuses.Pending).rank;
+      return sa !== sb ? sa - sb : b.id - a.id;
+    }
+    return b.id - a.id;
+  });
+
+  return filtered;
 }
 
 function renderTabs() {
@@ -113,7 +185,7 @@ function renderTabs() {
 function renderRows() {
   const isCoord = userRole === 'coordinator';
   const isStaff = userRole === 'staff';
-  const rows = tickets.filter(ticket => activeFilter === 'All' || ticket.status === activeFilter);
+  const rows = getFilteredSortedRows();
   document.getElementById('empty').classList.toggle('hidden', rows.length > 0);
   document.getElementById('rows').innerHTML = rows.map(ticket => {
     const priority = priorities[ticket.priority] || priorities.Medium;
@@ -139,12 +211,14 @@ function renderRows() {
       ? `<span class="inline-flex items-center gap-2">${techAvatar}${escapeHtml(ticket.assignedTo)}</span>`
       : `<span class="inline-flex items-center gap-2 text-xs italic ${unassignedCls} rounded-full px-3 py-1.5"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i>Unassigned</span>`;
 
+    const requesterNote = (isCoord || isStaff) && ticket.createdBy ? ` &middot; ${escapeHtml(ticket.createdBy)}` : '';
+
     return `<tr class="group">
       <td class="${cell} pl-5 pr-3 rounded-l-2xl" style="border-left:5px solid ${priority.hex}">
         <a href="${ticketUrl}" class="${badgeCls}">#${escapeHtml(ticket.ticket_no)}</a></td>
       <td class="${cell} px-3">
         <a href="${ticketUrl}" class="font-semibold text-slate-900 ${titleHoverCls}">${escapeHtml(ticket.title)}</a>
-        <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(ticket.branch)} &middot; ${escapeHtml(ticket.created_at)}</p></td>
+        <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(ticket.branch)}${requesterNote} &middot; ${escapeHtml(ticket.created_at)}</p></td>
       <td class="${cell} px-3">
         <span class="inline-flex items-center gap-2 text-slate-600"><span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 grid place-items-center"><i data-lucide="${catIcon[ticket.category] || 'ticket'}" class="w-4 h-4"></i></span>${escapeHtml(ticket.category)}</span></td>
       <td class="${cell} px-3">
@@ -168,6 +242,10 @@ document.getElementById('tabs').addEventListener('click', event => {
   if (!button) return;
   activeFilter = button.dataset.filter;
   render();
+});
+['searchInput', 'catFilter', 'priFilter', 'sortOrder'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(id === 'searchInput' ? 'input' : 'change', renderRows);
 });
 
 render();

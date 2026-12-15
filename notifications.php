@@ -19,6 +19,21 @@ if (isset($_POST['mark_read_id'])) {
   exit;
 }
 
+// Handle Delete Single Notification
+if (isset($_POST['delete_notif_id'])) {
+  $notifId = (int)$_POST['delete_notif_id'];
+  q("DELETE FROM notifications WHERE id=? AND user_id=?", [$notifId, $u['id']]);
+  header('Location: notifications.php');
+  exit;
+}
+
+// Handle Clear All Read Notifications
+if (isset($_POST['clear_read'])) {
+  q("DELETE FROM notifications WHERE user_id=? AND is_read=1", [$u['id']]);
+  header('Location: notifications.php');
+  exit;
+}
+
 // Handle Direct View with Auto-Mark-As-Read
 if (isset($_GET['read']) && isset($_GET['tid'])) {
   $notifId = (int)$_GET['read'];
@@ -61,15 +76,26 @@ head('Notifications');
       </p>
     </div>
 
-    <?php if ($unreadCount > 0): ?>
-    <form method="post" class="inline">
-      <?= tok() ?>
-      <button name="mark_all" value="1" class="bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs transition flex items-center gap-2">
-        <i data-lucide="check-check" class="w-4 h-4 text-emerald-600"></i>
-        <span>Mark all as read</span>
-      </button>
-    </form>
-    <?php endif; ?>
+    <div class="flex flex-wrap items-center gap-2">
+      <?php if ($unreadCount > 0): ?>
+      <form method="post" class="inline">
+        <?= tok() ?>
+        <button name="mark_all" value="1" class="bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs transition flex items-center gap-2">
+          <i data-lucide="check-check" class="w-4 h-4 text-emerald-600"></i>
+          <span>Mark all as read</span>
+        </button>
+      </form>
+      <?php endif; ?>
+      <?php if (count($rows) > $unreadCount): ?>
+      <form method="post" class="inline" onsubmit="return confirm('Clear all read notifications?');">
+        <?= tok() ?>
+        <button name="clear_read" value="1" class="bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold px-4 py-2.5 rounded-xl border border-rose-200 shadow-xs transition flex items-center gap-2">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Clear read</span>
+        </button>
+      </form>
+      <?php endif; ?>
+    </div>
   </div>
 
   <?php if (!$rows): ?>
@@ -153,6 +179,14 @@ head('Notifications');
           <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
         </a>
         <?php endif; ?>
+
+        <form method="post" class="inline" title="Delete notification">
+          <?= tok() ?>
+          <input type="hidden" name="delete_notif_id" value="<?= (int)$n['id'] ?>">
+          <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </form>
       </div>
     </div>
     <?php endforeach; ?>

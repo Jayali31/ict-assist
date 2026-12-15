@@ -1,24 +1,12 @@
 <?php
-require 'config.php';
-$target = $_GET['role'] ?? 'employee';
-$users = [
-  'employee' => 'a.m.emandi@ictassist.com',
-  'coordinator' => 'coordinator@ictassist.com',
-  'staff' => 'ratnasiri@ictassist.com'
-];
-if (isset($users[$target])) {
-  $u = q("SELECT * FROM users WHERE email=? AND is_active=1", [$users[$target]])->fetch();
-  if ($u) {
-    session_regenerate_id(true);
-    $_SESSION['u'] = [
-      'id' => $u['id'],
-      'name' => $u['name'],
-      'role' => $u['role'],
-      'email' => $u['email'],
-      'profile_image' => $u['profile_image'] ?? null
-    ];
-  }
+require_once 'config.php';
+
+// Role switching / demo impersonation has been disabled for production security.
+// Users authenticate into their own role account via login.html (Employee) or staff-login.php (Coordinator / Staff).
+$u = me();
+if ($u) {
+  header('Location: dashboard.php');
+} else {
+  header('Location: login.html');
 }
-$from = $_GET['from'] ?? 'dashboard.php';
-header("Location: $from");
 exit;

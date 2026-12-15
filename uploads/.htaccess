@@ -1,1 +1,4 @@
 Options -Indexes
+<FilesMatch "\.(ph(p[0-9]?|tml|ar)|phtml|pl|py|jsp|asp|sh|cgi|htaccess)$">
+  Require all denied
+</FilesMatch>
